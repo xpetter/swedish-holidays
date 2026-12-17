@@ -22,7 +22,7 @@ for (const name of process.argv.slice(2).length ? process.argv.slice(2) : Object
                 if (path === '/') {
                     return route.fulfill({
                         contentType: 'text/html',
-                        body: `<script src="/${base}.js"></script><iframe></iframe>`
+                        body: `<meta charset="utf-8"><script src="/${base}.js"></script><iframe></iframe>`
                     });
                 }
                 if (!['/' + base + '.js', '/' + base + '.mjs'].includes(path)) {
@@ -39,6 +39,12 @@ for (const name of process.argv.slice(2).length ? process.argv.slice(2) : Object
                     const module = await import(entry);
                     const instant = new window.frames[0].Date('2026-12-24T23:00:00Z');
                     return [window.SwedishCalendar, module.default, module].map((api) => [
+                        api.getSwedishDayInfo('2026-12-24', { locale: 'en-GB' }).holidayName,
+                        api.createSwedishCalendar({ locale: 'en' }).getSwedishDayInfo('2026-12-25')
+                            .dayName,
+                        ['da', 'fi', 'is', 'nb-NO', 'no', 'fr', 'de'].map(
+                            (locale) => api.getSwedishDayInfo('2026-12-24', { locale }).holidayName
+                        ),
                         api.getStockholmDate(instant),
                         api.getSwedishDayInfo(instant).date,
                         api
@@ -56,6 +62,17 @@ for (const name of process.argv.slice(2).length ? process.argv.slice(2) : Object
             );
             for (const result of results) {
                 assert.deepEqual(result, [
+                    'Christmas Eve',
+                    'Friday',
+                    [
+                        'Juleaften',
+                        'Jouluaatto',
+                        'Aðfangadagur',
+                        'Julaften',
+                        'Julaften',
+                        'Réveillon de Noël',
+                        'Heiligabend'
+                    ],
                     '2026-12-25',
                     '2026-12-24',
                     '2026-12-28',

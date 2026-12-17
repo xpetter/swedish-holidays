@@ -15,13 +15,29 @@ try {
     }
     const bytes = statSync(join(dir, filename)).size;
     console.log('Tarball bytes', bytes);
-    if (bytes > 72 * 1024) {
-        throw new Error('npm package exceeds 72 KiB');
+    if (bytes > 96 * 1024) {
+        throw new Error('npm package exceeds 96 KiB');
     }
     writeFileSync(join(dir, 'package.json'), '{"private":true}');
     npm(
         ['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', './' + filename],
         dir
+    );
+    execFileSync(
+        process.execPath,
+        [
+            '--input-type=module',
+            '-e',
+            `
+        import calendar from 'swedish-holidays';
+        for(const code of ['sv','en','da','fi','is','nb','de','fr']){
+          const {default:pack}=await import('swedish-holidays/locales/'+code);
+          if(pack.locale!==code) throw Error('Wrong language pack');
+          if(calendar.getSwedishDayInfo('2026-12-24',{locale:pack.locale}).holidayName!==pack.holidays.christmas_eve) throw Error('Locale mismatch');
+        }
+    `
+        ],
+        { cwd: dir }
     );
     const esm = "import calendar, {addBusinessDays} from 'swedish-holidays';";
     const cjs = "const calendar = require('swedish-holidays'); const {addBusinessDays} = calendar;";
@@ -55,6 +71,15 @@ try {
             `
  import compact from 'swedish-holidays/dist/swedish-calendar.min.mjs';
  const dateFromCompact: string=compact.getEasterSunday(2026);
+ import english from 'swedish-holidays/locales/en';
+ const englishName:string=english.holidays.christmas_eve;
+ const translated=calendar.createSwedishCalendar({locale:'en'});
+ const label:string=translated.getSwedishDayInfo('2026-12-24').dayName;
+ const month:string=calendar.getSwedishMonth(2026,1,{locale:'sv'})[0].monthName;
+ translated.registerLocale('es',{holidays:{christmas_day:'Navidad'}});
+ const holiday:string=translated.getSwedishNamedDays(2026,{locale:'fr'})[0].name;
+ // @ts-expect-error locale must be a language tag
+ calendar.getSwedishDayInfo('2026-01-01',{locale:42});
  import type {DayInfo, BusinessDayOptions} from 'swedish-holidays';
  const options:BusinessDayOptions={daysOff:['2026-05-15']};
  const date:string=addBusinessDays(new Date(),1,options);

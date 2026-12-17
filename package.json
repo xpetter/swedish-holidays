@@ -1,6 +1,6 @@
 {
   "name": "swedish-holidays",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "description": "Standalone JavaScript library for Swedish public holidays, red days, work-free days, eves, and ISO week utilities.",
   "main": "src/swedish-calendar.js",
   "exports": {
@@ -21,6 +21,38 @@
     "./dist/swedish-calendar.min.mjs": {
       "types": "./src/swedish-calendar.d.mts",
       "default": "./dist/swedish-calendar.min.mjs"
+    },
+    "./locales/sv": {
+      "types": "./src/locales/sv.d.mts",
+      "import": "./src/locales/sv.mjs"
+    },
+    "./locales/en": {
+      "types": "./src/locales/en.d.mts",
+      "import": "./src/locales/en.mjs"
+    },
+    "./locales/nb": {
+      "types": "./src/locales/nb.d.mts",
+      "import": "./src/locales/nb.mjs"
+    },
+    "./locales/da": {
+      "types": "./src/locales/da.d.mts",
+      "import": "./src/locales/da.mjs"
+    },
+    "./locales/fi": {
+      "types": "./src/locales/fi.d.mts",
+      "import": "./src/locales/fi.mjs"
+    },
+    "./locales/is": {
+      "types": "./src/locales/is.d.mts",
+      "import": "./src/locales/is.mjs"
+    },
+    "./locales/fr": {
+      "types": "./src/locales/fr.d.mts",
+      "import": "./src/locales/fr.mjs"
+    },
+    "./locales/de": {
+      "types": "./src/locales/de.d.mts",
+      "import": "./src/locales/de.mjs"
     }
   },
   "files": [
@@ -51,8 +83,10 @@
     "build:docs": "node scripts/build-docs.mjs",
     "check:docs": "node scripts/build-docs.mjs --check",
     "check:memory": "node --expose-gc --max-old-space-size=96 scripts/check-memory.mjs",
-    "build": "npm run build:esm && node scripts/build-min.mjs",
-    "check:dist": "npm run check:esm && node scripts/build-min.mjs --check"
+    "build": "npm run build:locales && npm run build:esm && node scripts/build-min.mjs && npm run build:docs",
+    "check:dist": "npm run check:locales && npm run check:esm && node scripts/build-min.mjs --check",
+    "build:locales": "node scripts/build-locales.mjs",
+    "check:locales": "node scripts/build-locales.mjs --check"
   },
   "keywords": [
     "sweden",

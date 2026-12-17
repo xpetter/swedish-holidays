@@ -19,10 +19,347 @@ const SwedishCalendar = (function () {
     const MAX_CACHED_YEARS = 32;
     const NAMED_DAY_CACHE = new Map();
 
+    // Built-in translations (generated from src/locales)
+    const translations = {
+        sv: {
+            new_years_day: 'Nyårsdagen',
+            twelfth_night_eve: 'Trettondagsafton',
+            epiphany: 'Trettondedag jul',
+            maundy_thursday: 'Skärtorsdagen',
+            good_friday: 'Långfredagen',
+            easter_eve: 'Påskafton',
+            easter_sunday: 'Påskdagen',
+            easter_monday: 'Annandag påsk',
+            walpurgis_eve: 'Valborgsmässoafton',
+            may_day: 'Första maj',
+            ascension_day: 'Kristi himmelsfärdsdag',
+            pentecost_eve: 'Pingstafton',
+            pentecost_sunday: 'Pingstdagen',
+            whit_monday_observance: 'Annandag pingst',
+            national_day: 'Sveriges nationaldag',
+            midsummer_eve: 'Midsommarafton',
+            midsummer_day: 'Midsommardagen',
+            all_saints_eve: 'Allhelgonaafton',
+            all_saints_day: 'Alla helgons dag',
+            christmas_eve: 'Julafton',
+            christmas_day: 'Juldagen',
+            boxing_day: 'Annandag jul',
+            new_years_eve: 'Nyårsafton'
+        },
+        en: {
+            new_years_day: "New Year's Day",
+            twelfth_night_eve: 'Twelfth Night',
+            epiphany: 'Epiphany',
+            maundy_thursday: 'Maundy Thursday',
+            good_friday: 'Good Friday',
+            easter_eve: 'Easter Eve',
+            easter_sunday: 'Easter Sunday',
+            easter_monday: 'Easter Monday',
+            walpurgis_eve: 'Walpurgis Night',
+            may_day: 'May Day',
+            ascension_day: 'Ascension Day',
+            pentecost_eve: 'Pentecost Eve',
+            pentecost_sunday: 'Pentecost Sunday',
+            whit_monday_observance: 'Whit Monday',
+            national_day: 'National Day of Sweden',
+            midsummer_eve: 'Midsummer Eve',
+            midsummer_day: 'Midsummer Day',
+            all_saints_eve: "All Saints' Eve",
+            all_saints_day: "All Saints' Day",
+            christmas_eve: 'Christmas Eve',
+            christmas_day: 'Christmas Day',
+            boxing_day: 'Boxing Day',
+            new_years_eve: "New Year's Eve"
+        },
+        nb: {
+            new_years_day: 'Første nyttårsdag',
+            twelfth_night_eve: 'Trettendedagsaften',
+            epiphany: 'Helligtrekongersdag',
+            maundy_thursday: 'Skjærtorsdag',
+            good_friday: 'Langfredag',
+            easter_eve: 'Påskeaften',
+            easter_sunday: 'Første påskedag',
+            easter_monday: 'Andre påskedag',
+            walpurgis_eve: 'Valborgsaften',
+            may_day: 'Første mai',
+            ascension_day: 'Kristi himmelfartsdag',
+            pentecost_eve: 'Pinseaften',
+            pentecost_sunday: 'Første pinsedag',
+            whit_monday_observance: 'Andre pinsedag',
+            national_day: 'Sveriges nasjonaldag',
+            midsummer_eve: 'Midtsommeraften',
+            midsummer_day: 'Midtsommerdagen',
+            all_saints_eve: 'Allehelgensaften',
+            all_saints_day: 'Allehelgensdag',
+            christmas_eve: 'Julaften',
+            christmas_day: 'Første juledag',
+            boxing_day: 'Andre juledag',
+            new_years_eve: 'Nyttårsaften'
+        },
+        da: {
+            new_years_day: 'Nytårsdag',
+            twelfth_night_eve: 'Helligtrekongersaften',
+            epiphany: 'Helligtrekongersdag',
+            maundy_thursday: 'Skærtorsdag',
+            good_friday: 'Langfredag',
+            easter_eve: 'Påskelørdag',
+            easter_sunday: 'Påskedag',
+            easter_monday: 'Anden påskedag',
+            walpurgis_eve: 'Valborgsaften',
+            may_day: 'Første maj',
+            ascension_day: 'Kristi himmelfartsdag',
+            pentecost_eve: 'Pinseaften',
+            pentecost_sunday: 'Pinsedag',
+            whit_monday_observance: 'Anden pinsedag',
+            national_day: 'Sveriges nationaldag',
+            midsummer_eve: 'Midsommeraften',
+            midsummer_day: 'Midsommerdag',
+            all_saints_eve: 'Allehelgensaften',
+            all_saints_day: 'Allehelgensdag',
+            christmas_eve: 'Juleaften',
+            christmas_day: 'Juledag',
+            boxing_day: 'Anden juledag',
+            new_years_eve: 'Nytårsaften'
+        },
+        fi: {
+            new_years_day: 'Uudenvuodenpäivä',
+            twelfth_night_eve: 'Loppiaisaatto',
+            epiphany: 'Loppiainen',
+            maundy_thursday: 'Kiirastorstai',
+            good_friday: 'Pitkäperjantai',
+            easter_eve: 'Pääsiäislauantai',
+            easter_sunday: 'Pääsiäispäivä',
+            easter_monday: 'Toinen pääsiäispäivä',
+            walpurgis_eve: 'Vappuaatto',
+            may_day: 'Vappu',
+            ascension_day: 'Helatorstai',
+            pentecost_eve: 'Helluntaiaatto',
+            pentecost_sunday: 'Helluntaipäivä',
+            whit_monday_observance: 'Toinen helluntaipäivä',
+            national_day: 'Ruotsin kansallispäivä',
+            midsummer_eve: 'Juhannusaatto',
+            midsummer_day: 'Juhannuspäivä',
+            all_saints_eve: 'Pyhäinpäivän aatto',
+            all_saints_day: 'Pyhäinpäivä',
+            christmas_eve: 'Jouluaatto',
+            christmas_day: 'Joulupäivä',
+            boxing_day: 'Tapaninpäivä',
+            new_years_eve: 'Uudenvuodenaatto'
+        },
+        is: {
+            new_years_day: 'Nýársdagur',
+            twelfth_night_eve: 'Kvöldið fyrir þrettándann',
+            epiphany: 'Þrettándinn',
+            maundy_thursday: 'Skírdagur',
+            good_friday: 'Föstudagurinn langi',
+            easter_eve: 'Páskaaftan',
+            easter_sunday: 'Páskadagur',
+            easter_monday: 'Annar í páskum',
+            walpurgis_eve: 'Valborgarmessuaftan',
+            may_day: 'Fyrsti maí',
+            ascension_day: 'Uppstigningardagur',
+            pentecost_eve: 'Hvítasunnuaftan',
+            pentecost_sunday: 'Hvítasunnudagur',
+            whit_monday_observance: 'Annar í hvítasunnu',
+            national_day: 'Þjóðhátíðardagur Svíþjóðar',
+            midsummer_eve: 'Jónsmessunótt',
+            midsummer_day: 'Jónsmessa',
+            all_saints_eve: 'Allraheilagramessuaftan',
+            all_saints_day: 'Allraheilagramessa',
+            christmas_eve: 'Aðfangadagur',
+            christmas_day: 'Jóladagur',
+            boxing_day: 'Annar í jólum',
+            new_years_eve: 'Gamlársdagur'
+        },
+        fr: {
+            new_years_day: 'Jour de l’an',
+            twelfth_night_eve: 'Veille de l’Épiphanie',
+            epiphany: 'Épiphanie',
+            maundy_thursday: 'Jeudi saint',
+            good_friday: 'Vendredi saint',
+            easter_eve: 'Samedi saint',
+            easter_sunday: 'Dimanche de Pâques',
+            easter_monday: 'Lundi de Pâques',
+            walpurgis_eve: 'Nuit de Walpurgis',
+            may_day: 'Fête du Travail',
+            ascension_day: 'Ascension',
+            pentecost_eve: 'Veille de la Pentecôte',
+            pentecost_sunday: 'Dimanche de Pentecôte',
+            whit_monday_observance: 'Lundi de Pentecôte',
+            national_day: 'Fête nationale suédoise',
+            midsummer_eve: 'Veille de la Saint-Jean',
+            midsummer_day: 'Saint-Jean',
+            all_saints_eve: 'Veille de la Toussaint',
+            all_saints_day: 'Toussaint',
+            christmas_eve: 'Réveillon de Noël',
+            christmas_day: 'Noël',
+            boxing_day: 'Lendemain de Noël',
+            new_years_eve: 'Saint-Sylvestre'
+        },
+        de: {
+            new_years_day: 'Neujahr',
+            twelfth_night_eve: 'Vorabend des Dreikönigstags',
+            epiphany: 'Heilige Drei Könige',
+            maundy_thursday: 'Gründonnerstag',
+            good_friday: 'Karfreitag',
+            easter_eve: 'Karsamstag',
+            easter_sunday: 'Ostersonntag',
+            easter_monday: 'Ostermontag',
+            walpurgis_eve: 'Walpurgisnacht',
+            may_day: 'Tag der Arbeit',
+            ascension_day: 'Christi Himmelfahrt',
+            pentecost_eve: 'Pfingstsamstag',
+            pentecost_sunday: 'Pfingstsonntag',
+            whit_monday_observance: 'Pfingstmontag',
+            national_day: 'Schwedischer Nationalfeiertag',
+            midsummer_eve: 'Mittsommerabend',
+            midsummer_day: 'Mittsommerfest',
+            all_saints_eve: 'Vorabend von Allerheiligen',
+            all_saints_day: 'Allerheiligen',
+            christmas_eve: 'Heiligabend',
+            christmas_day: 'Erster Weihnachtsfeiertag',
+            boxing_day: 'Zweiter Weihnachtsfeiertag',
+            new_years_eve: 'Silvester'
+        }
+    };
+    // End translations
+
+    function parseLocale(locale) {
+        if (typeof locale !== 'string') {
+            throw new TypeError('locale must be a language tag.');
+        }
+        try {
+            return new Intl.Locale(locale);
+        } catch {
+            return null;
+        }
+    }
+
+    // Only presentation depends on locale. Shared date caches contain Swedish records.
+    class DisplayLanguage {
+        constructor(locale, holidays, formatLocale = locale) {
+            this.formatLocale = formatLocale;
+            this.locale = locale;
+            this.holidays = holidays;
+        }
+
+        dateFields(date) {
+            const options = { timeZone: 'UTC', calendar: 'gregory' };
+            this.labels ??= new Intl.DateTimeFormat(this.formatLocale, {
+                ...options,
+                weekday: 'long',
+                month: 'long'
+            });
+            this.longDate ??= new Intl.DateTimeFormat(this.formatLocale, {
+                ...options,
+                dateStyle: 'long'
+            });
+            const parts = Object.fromEntries(
+                this.labels.formatToParts(date).map(({ type, value }) => [type, value])
+            );
+            return {
+                dayName:
+                    this.locale === 'sv' ? getSwedishWeekdayName(date.getUTCDay()) : parts.weekday,
+                monthName: parts.month,
+                dateLabel: this.longDate.format(date)
+            };
+        }
+
+        name(day) {
+            return this.holidays[day.key] ?? day.nameSv;
+        }
+    }
+
+    const builtins = new Map(
+        Object.entries(translations).map(([code, names]) => [
+            code,
+            new DisplayLanguage(code, names)
+        ])
+    );
+    function localeOption(options) {
+        if (options === undefined) {
+            return undefined;
+        }
+        if (!options || typeof options !== 'object' || Array.isArray(options)) {
+            throw new TypeError('Expected locale options.');
+        }
+        return Object.prototype.hasOwnProperty.call(options, 'locale') ? options.locale : undefined;
+    }
+
+    function display(options, custom, fallback) {
+        if (options instanceof DisplayLanguage) {
+            return options;
+        }
+        const requested = localeOption(options);
+        const locale = requested === undefined ? fallback : requested;
+        if (locale === undefined) {
+            return undefined;
+        }
+        const tag = parseLocale(locale);
+        const code = tag?.language === 'no' ? 'nb' : tag?.language;
+        const language = custom?.get(code) ?? builtins.get(code);
+        if (!language) {
+            return builtins.get('sv');
+        }
+        return tag.baseName === code
+            ? language
+            : new DisplayLanguage(code, language.holidays, tag.baseName);
+    }
+
+    function localeMethods(parse, defaultLocale) {
+        const custom = new Map();
+        let selected = display(undefined, custom, defaultLocale);
+        const select = (options) =>
+            options === undefined ? selected : display(options, custom, defaultLocale);
+        return {
+            registerLocale(locale, pack) {
+                const code = parseLocale(locale)?.language;
+                if (
+                    !code ||
+                    code === 'no' ||
+                    builtins.has(code) ||
+                    !Intl.DateTimeFormat.supportedLocalesOf([code]).length
+                ) {
+                    throw new TypeError(
+                        'Expected a supported language other than the built-in languages.'
+                    );
+                }
+                if (!pack || Object.prototype.toString.call(pack.holidays) !== '[object Object]') {
+                    throw new TypeError('Expected a holidays dictionary.');
+                }
+                const names = Object.create(null);
+                for (const [key, name] of Object.entries(pack.holidays)) {
+                    if (
+                        !Object.prototype.hasOwnProperty.call(translations.sv, key) ||
+                        typeof name !== 'string' ||
+                        !name.trim()
+                    ) {
+                        throw new TypeError('Invalid translation for ' + key);
+                    }
+                    names[key] = name;
+                }
+                custom.set(code, new DisplayLanguage(code, names));
+                selected = display(undefined, custom, defaultLocale);
+            },
+            getSwedishDayInfo: (input, opts) => getSwedishDayInfo(parse(input), select(opts)),
+            getSwedishDayInfoByIsoWeek: (week, day, year, opts) =>
+                getSwedishDayInfoByIsoWeek(week, day, year, select(opts)),
+            getSwedishCalendar: (year, opts) => getSwedishCalendar(year, select(opts)),
+            getSwedishMonth: (year, month, opts) => getSwedishMonth(year, month, select(opts)),
+            getSwedishWeek: (week, year, opts) => getSwedishWeek(week, year, select(opts)),
+            getSwedishNamedDays: (year, opts) => getSwedishNamedDays(year, select(opts)),
+            getSwedishPublicHolidays: (year, opts) => getSwedishPublicHolidays(year, select(opts)),
+            getSwedishHolidayEves: (year, opts) => getSwedishHolidayEves(year, select(opts)),
+            getHolidaysBetween: (start, end, opts) =>
+                getHolidaysBetween(parse(start), parse(end), select(opts))
+        };
+    }
+
     // Public API
 
-    /** Describe a YYYY-MM-DD string or the UTC date of an instant. */
-    function getSwedishDayInfo(input) {
+    /** Describe a calendar date, optionally adding localized names and a formatted date. */
+    function getSwedishDayInfo(input, options) {
+        const lang = display(options);
         const date = normalizeInputDate(input);
         const year = date.getUTCFullYear();
         const isoDate = toIsoDate(date);
@@ -38,7 +375,7 @@ const SwedishCalendar = (function () {
         // are not also named, use isSunday / isRedDay instead.
         const holidayType = primaryNamedDay !== null ? primaryNamedDay.kind : 'none';
 
-        return {
+        const info = {
             date: isoDate,
             year,
             month: date.getUTCMonth() + 1,
@@ -61,11 +398,23 @@ const SwedishCalendar = (function () {
             // January 1 is always work-free, including beyond our upper bound.
             nextDayIsWorkFree: isoDate === '9999-12-31' || classify(addDays(date, 1)).isWorkFreeDay
         };
+        if (lang) {
+            Object.assign(info, lang.dateFields(date), {
+                locale: lang.locale,
+                holidayKey: primaryNamedDay?.key ?? null,
+                holidayKeys: namedDays.map((day) => day.key),
+                holidayNameSv: info.holidayName,
+                holidayNamesSv: info.holidayNames,
+                holidayName: primaryNamedDay ? lang.name(primaryNamedDay) : null,
+                holidayNames: namedDays.map((day) => lang.name(day))
+            });
+        }
+        return info;
     }
 
     /** Describe an ISO week date (Monday = 1). */
-    function getSwedishDayInfoByIsoWeek(isoWeek, isoDayOfWeek, isoWeekYear) {
-        return getSwedishDayInfo(getDateFromIsoWeek(isoWeek, isoDayOfWeek, isoWeekYear));
+    function getSwedishDayInfoByIsoWeek(isoWeek, isoDayOfWeek, isoWeekYear, options) {
+        return getSwedishDayInfo(getDateFromIsoWeek(isoWeek, isoDayOfWeek, isoWeekYear), options);
     }
 
     /** Convert an ISO week date to YYYY-MM-DD. */
@@ -126,7 +475,8 @@ const SwedishCalendar = (function () {
     }
 
     /** List named days in date order, retaining collisions. */
-    function getSwedishNamedDays(year) {
+    function getSwedishNamedDays(year, options) {
+        const lang = display(options);
         validateYear(year);
         return Array.from(buildNamedDaysMap(year).values())
             .flat()
@@ -134,7 +484,8 @@ const SwedishCalendar = (function () {
                 key: day.key,
                 nameSv: day.nameSv,
                 date: day.date,
-                kind: day.kind
+                kind: day.kind,
+                ...(lang ? { name: lang.name(day), locale: lang.locale } : {})
             }))
             .sort((a, b) => a.date.localeCompare(b.date));
     }
@@ -157,13 +508,13 @@ const SwedishCalendar = (function () {
     let stockholmFormatter;
 
     /** Return one entry per named public holiday, including collisions. */
-    function getSwedishPublicHolidays(year) {
-        return getSwedishNamedDays(year).filter((day) => day.kind === 'public_holiday');
+    function getSwedishPublicHolidays(year, options) {
+        return getSwedishNamedDays(year, options).filter((day) => day.kind === 'public_holiday');
     }
 
     /** Return all named eves in chronological order. */
-    function getSwedishHolidayEves(year) {
-        return getSwedishNamedDays(year).filter((day) => day.kind === 'eve');
+    function getSwedishHolidayEves(year, options) {
+        return getSwedishNamedDays(year, options).filter((day) => day.kind === 'eve');
     }
 
     /** Return the next named public holiday date, excluding the input date. */
@@ -173,7 +524,8 @@ const SwedishCalendar = (function () {
     }
 
     /** Return full day information for every date in a year. */
-    function getSwedishCalendar(year) {
+    function getSwedishCalendar(year, options) {
+        const lang = display(options);
         validateYear(year);
         const days = [];
         for (
@@ -181,7 +533,7 @@ const SwedishCalendar = (function () {
             date.getUTCFullYear() === year;
             date = addDays(date, 1)
         ) {
-            days.push(getSwedishDayInfo(date));
+            days.push(getSwedishDayInfo(date, lang));
         }
         return days;
     }
@@ -200,14 +552,15 @@ const SwedishCalendar = (function () {
     }
 
     /** Named holiday entries in [start,end), including collisions. */
-    function getHolidaysBetween(start, end) {
+    function getHolidaysBetween(start, end, options) {
+        const lang = display(options);
         const [from, to] = orderedDates(normalizeInputDate(start), normalizeInputDate(end));
         const first = toIsoDate(from),
             last = toIsoDate(to);
         const result = [];
         for (let year = from.getUTCFullYear(); year <= to.getUTCFullYear(); year++) {
             result.push(
-                ...getSwedishPublicHolidays(year).filter(
+                ...getSwedishPublicHolidays(year, lang).filter(
                     (day) => day.date >= first && day.date < last
                 )
             );
@@ -231,19 +584,21 @@ const SwedishCalendar = (function () {
     }
 
     /** All dates in a calendar month (1–12), with full day information. */
-    function getSwedishMonth(year, month) {
+    function getSwedishMonth(year, month, options) {
+        const lang = display(options);
         const [from, to] = monthBounds(year, month);
         return Array.from({ length: (to - from) / DAY_MS }, (_, i) =>
-            getSwedishDayInfo(addDays(from, i))
+            getSwedishDayInfo(addDays(from, i), lang)
         );
     }
 
     /** Monday to Sunday in an ISO week, clipped to supported dates. */
-    function getSwedishWeek(isoWeek, isoWeekYear) {
+    function getSwedishWeek(isoWeek, isoWeekYear, options) {
+        const lang = display(options);
         const first = isoWeekYear === 1582 ? 6 : 1;
         const last = isoWeekYear === 9999 && isoWeek === 52 ? 5 : 7;
         return Array.from({ length: last - first + 1 }, (_, i) =>
-            getSwedishDayInfoByIsoWeek(isoWeek, first + i, isoWeekYear)
+            getSwedishDayInfoByIsoWeek(isoWeek, first + i, isoWeekYear, lang)
         );
     }
 
@@ -329,7 +684,7 @@ const SwedishCalendar = (function () {
     }
 
     function readOptions(options) {
-        const allowed = ['daysOff', 'workingDays', 'weekendDays', 'timeZone'];
+        const allowed = ['daysOff', 'workingDays', 'weekendDays', 'timeZone', 'locale'];
         if (Object.prototype.toString.call(options) !== '[object Object]') {
             throw new TypeError('Expected an object with calendar options.');
         }
@@ -388,12 +743,12 @@ const SwedishCalendar = (function () {
                 entries.set(date.getTime(), working);
             }
         }
-        return { weekend, parse, overrides, skipped };
+        return { weekend, parse, overrides, skipped, locale: settings.locale };
     }
 
-    /** Snapshot a reusable working schedule. Calendar holiday classifications stay unchanged. */
+    /** Create a working schedule with its own locale, translations and time zone. */
     function createSwedishCalendar(options = {}) {
-        const { weekend, parse, overrides, skipped } = readOptions(options);
+        const { weekend, parse, overrides, skipped, locale } = readOptions(options);
         const years = new Map();
         const regular = (date) => !weekend.has(getIsoDayOfWeek(date));
         // Store only deviations from the repeating weekday pattern.
@@ -502,6 +857,7 @@ const SwedishCalendar = (function () {
             return result;
         }
         return Object.freeze({
+            ...localeMethods(parse, locale),
             isSwedishBusinessDay: (input) => works(parse(input)),
             getNextBusinessDay: (input) => shift(input, 1),
             getPreviousBusinessDay: (input) => shift(input, -1),
@@ -653,44 +1009,29 @@ const SwedishCalendar = (function () {
         const allSaints = computeAllSaintsDay(year);
 
         const days = [
-            namedDay('new_years_day', 'Nyårsdagen', createDate(year, 1, 1), 'public_holiday'),
-            namedDay('twelfth_night_eve', 'Trettondagsafton', createDate(year, 1, 5), 'eve'),
-            namedDay('epiphany', 'Trettondedag jul', createDate(year, 1, 6), 'public_holiday'),
-            namedDay('maundy_thursday', 'Skärtorsdagen', addDays(easter, -3), 'eve'),
-            namedDay('good_friday', 'Långfredagen', addDays(easter, -2), 'public_holiday'),
-            namedDay('easter_eve', 'Påskafton', addDays(easter, -1), 'eve'),
-            namedDay('easter_sunday', 'Påskdagen', easter, 'public_holiday'),
-            namedDay('easter_monday', 'Annandag påsk', addDays(easter, 1), 'public_holiday'),
-            namedDay('walpurgis_eve', 'Valborgsmässoafton', createDate(year, 4, 30), 'eve'),
-            namedDay('may_day', 'Första maj', createDate(year, 5, 1), 'public_holiday'),
-            namedDay(
-                'ascension_day',
-                'Kristi himmelsfärdsdag',
-                addDays(easter, 39),
-                'public_holiday'
-            ),
-            namedDay('pentecost_eve', 'Pingstafton', addDays(easter, 48), 'eve'),
-            namedDay('pentecost_sunday', 'Pingstdagen', addDays(easter, 49), 'public_holiday'),
-            namedDay(
-                'whit_monday_observance',
-                'Annandag pingst',
-                addDays(easter, 50),
-                'observance'
-            ),
-            namedDay(
-                'national_day',
-                'Sveriges nationaldag',
-                createDate(year, 6, 6),
-                'public_holiday'
-            ),
-            namedDay('midsummer_eve', 'Midsommarafton', addDays(midsummer, -1), 'eve'),
-            namedDay('midsummer_day', 'Midsommardagen', midsummer, 'public_holiday'),
-            namedDay('all_saints_eve', 'Allhelgonaafton', addDays(allSaints, -1), 'eve'),
-            namedDay('all_saints_day', 'Alla helgons dag', allSaints, 'public_holiday'),
-            namedDay('christmas_eve', 'Julafton', createDate(year, 12, 24), 'eve'),
-            namedDay('christmas_day', 'Juldagen', createDate(year, 12, 25), 'public_holiday'),
-            namedDay('boxing_day', 'Annandag jul', createDate(year, 12, 26), 'public_holiday'),
-            namedDay('new_years_eve', 'Nyårsafton', createDate(year, 12, 31), 'eve')
+            namedDay('new_years_day', createDate(year, 1, 1), 'public_holiday'),
+            namedDay('twelfth_night_eve', createDate(year, 1, 5), 'eve'),
+            namedDay('epiphany', createDate(year, 1, 6), 'public_holiday'),
+            namedDay('maundy_thursday', addDays(easter, -3), 'eve'),
+            namedDay('good_friday', addDays(easter, -2), 'public_holiday'),
+            namedDay('easter_eve', addDays(easter, -1), 'eve'),
+            namedDay('easter_sunday', easter, 'public_holiday'),
+            namedDay('easter_monday', addDays(easter, 1), 'public_holiday'),
+            namedDay('walpurgis_eve', createDate(year, 4, 30), 'eve'),
+            namedDay('may_day', createDate(year, 5, 1), 'public_holiday'),
+            namedDay('ascension_day', addDays(easter, 39), 'public_holiday'),
+            namedDay('pentecost_eve', addDays(easter, 48), 'eve'),
+            namedDay('pentecost_sunday', addDays(easter, 49), 'public_holiday'),
+            namedDay('whit_monday_observance', addDays(easter, 50), 'observance'),
+            namedDay('national_day', createDate(year, 6, 6), 'public_holiday'),
+            namedDay('midsummer_eve', addDays(midsummer, -1), 'eve'),
+            namedDay('midsummer_day', midsummer, 'public_holiday'),
+            namedDay('all_saints_eve', addDays(allSaints, -1), 'eve'),
+            namedDay('all_saints_day', allSaints, 'public_holiday'),
+            namedDay('christmas_eve', createDate(year, 12, 24), 'eve'),
+            namedDay('christmas_day', createDate(year, 12, 25), 'public_holiday'),
+            namedDay('boxing_day', createDate(year, 12, 26), 'public_holiday'),
+            namedDay('new_years_eve', createDate(year, 12, 31), 'eve')
         ];
 
         // Several named days can share a date (e.g. Kristi himmelsfärdsdag
@@ -710,8 +1051,8 @@ const SwedishCalendar = (function () {
         return map;
     }
 
-    function namedDay(key, nameSv, date, kind) {
-        return { key, nameSv, date: toIsoDate(date), kind };
+    function namedDay(key, date, kind) {
+        return { key, nameSv: translations.sv[key], date: toIsoDate(date), kind };
     }
 
     // Meeus/Jones/Butcher — Gregorian Easter algorithm

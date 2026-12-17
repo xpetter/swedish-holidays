@@ -38,7 +38,7 @@ for (const ext of ['js', 'mjs']) {
     const bytes = Buffer.byteLength(output);
     const gzip = gzipSync(output).length;
     console.log(`${filename}: ${Buffer.byteLength(input)} -> ${bytes} bytes (${gzip} gzip)`);
-    if (check && (bytes > 18 * 1024 || gzip > 6 * 1024 || bytes >= Buffer.byteLength(input))) {
+    if (check && (bytes > 27 * 1024 || gzip > 8 * 1024 || bytes >= Buffer.byteLength(input))) {
         throw new Error(filename + ' exceeds the browser size budget');
     }
     emit(filename, output);

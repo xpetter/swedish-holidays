@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 1.3.0 - 2026-12-17
+
+### Added
+
+- Swedish, English, Danish, Finnish, Icelandic, Norwegian Bokmål, French and German labels for all 23 named days, localized weekdays, months and regional date formatting.
+- Optional per-call and per-calendar language selection, stable holiday keys and access to the original Swedish names. Calls without a locale retain the previous response format.
+- Instance-specific custom translations with Swedish fallback, importable language packs and TypeScript declarations.
+
 ## 1.2.2 - 2026-12-17
 
 ### Added

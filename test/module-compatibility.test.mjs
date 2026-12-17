@@ -66,7 +66,7 @@ test('minified CommonJS and ESM match all source exports', () => {
     checkApi(minJS);
     checkApi(minESM.default);
     assert.deepEqual(Object.keys(minESM), Object.keys(esm));
-    const settings = { daysOff: ['2026-01-05'], timeZone: 'Europe/Stockholm' };
+    const settings = { locale: 'en', daysOff: ['2026-01-05'], timeZone: 'Europe/Stockholm' };
     const reference = commonjs.createSwedishCalendar(settings);
     for (const api of [minJS, minESM.default]) {
         for (const name of Object.keys(commonjs)) {
@@ -76,7 +76,10 @@ test('minified CommonJS and ESM match all source exports', () => {
         const schedule = api.createSwedishCalendar(settings);
         assert.deepEqual(Object.keys(schedule), Object.keys(reference));
         for (const name of Object.keys(schedule)) {
-            const args = argumentsByName[name];
+            const args =
+                name === 'registerLocale'
+                    ? ['es', { holidays: { christmas_eve: 'Nochebuena' } }]
+                    : argumentsByName[name];
             assert.deepEqual(schedule[name](...args), reference[name](...args));
         }
         assert.throws(() => api.getSwedishDayInfo('2026-02-29'), TypeError);
