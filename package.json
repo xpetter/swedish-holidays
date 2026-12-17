@@ -1,6 +1,6 @@
 {
   "name": "swedish-holidays",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Standalone JavaScript library for Swedish public holidays, red days, work-free days, eves, and ISO week utilities.",
   "main": "src/swedish-calendar.js",
   "exports": {
@@ -19,7 +19,8 @@
     "src",
     "scripts/build-esm.mjs",
     "CHANGELOG.md",
-    "README.sv.md"
+    "README.sv.md",
+    "API.md"
   ],
   "scripts": {
     "test": "node --test",
@@ -34,7 +35,10 @@
     "check:package": "node scripts/check-package.mjs",
     "check:browser": "node scripts/check-browser.mjs",
     "check:performance": "node scripts/check-performance.mjs",
-    "check:reference": "python3 scripts/check-reference.py"
+    "check:reference": "python3 scripts/check-reference.py",
+    "build:docs": "node scripts/build-docs.mjs",
+    "check:docs": "node scripts/build-docs.mjs --check",
+    "check:memory": "node --expose-gc --max-old-space-size=96 scripts/check-memory.mjs"
   },
   "keywords": [
     "sweden",
@@ -65,7 +69,9 @@
     "globals": "^17.15.0",
     "playwright": "^1.66.0",
     "prettier": "^3.10.3",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "typescript5": "npm:typescript@^5.9.3",
+    "typescript6": "npm:typescript@^6.0.3"
   },
   "packageManager": "npm@12.2.3",
   "types": "./src/swedish-calendar.d.ts"

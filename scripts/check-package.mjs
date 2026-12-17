@@ -52,8 +52,11 @@ try {
  const last: string|null=cal.getLastBusinessDayOfMonth(2026,1);
  const count: number=cal.getBusinessDaysInMonth(2026,1);
  const schedule = {daysOff:['2026-01-05'], name:'Stockholm'};
- // @ts-expect-error unknown option keys are rejected even through a variable
+ const typed: BusinessDayOptions=schedule;
+ calendar.isSwedishBusinessDay(date,typed);
  calendar.isSwedishBusinessDay(date,schedule);
+ // @ts-expect-error unknown keys alone are not valid settings
+ calendar.createSwedishCalendar({weekends:[6,7]});
  // @ts-expect-error a numeric timestamp is not a date input
  calendar.getSwedishDayInfo(42);
  `
@@ -62,19 +65,21 @@ try {
         join(dir, 'consumer.cts'),
         "import c = require('swedish-holidays'); const dates:string[]=c.getSwedishBridgeDays(2026);"
     );
-    execFileSync(
-        process.execPath,
-        [
-            resolve('node_modules/typescript/bin/tsc'),
-            '--strict',
-            '--noEmit',
-            '--module',
-            'nodenext',
-            'consumer.mts',
-            'consumer.cts'
-        ],
-        { cwd: dir, stdio: 'inherit' }
-    );
+    for (const compiler of ['typescript5', 'typescript6', 'typescript']) {
+        execFileSync(
+            process.execPath,
+            [
+                resolve('node_modules', compiler, 'bin/tsc'),
+                '--strict',
+                '--noEmit',
+                '--module',
+                'nodenext',
+                'consumer.mts',
+                'consumer.cts'
+            ],
+            { cwd: dir, stdio: 'inherit' }
+        );
+    }
     console.log('Verified ' + filename + ' (ESM, CommonJS, TypeScript)');
 } finally {
     rmSync(dir, { recursive: true, force: true });

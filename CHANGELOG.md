@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 1.2.1 - 2026-12-17
+
+### Fixed
+
+- Ignore inherited schedule settings and accept metadata alongside known options in JavaScript and TypeScript.
+- Exclude skipped local dates from business day arithmetic, lists and bridge day checks.
+- Identify invalid time zones, malformed option arrays and conflicting exception dates in error messages.
+
+### Added
+
+- Generated API reference, seeded schedule tests, international time zone cases and a full-range memory check.
+- WebKit browser coverage and installed-package checks with TypeScript 5, 6 and 7.
+
 ## 1.2.0 - 2026-12-17
 
 ### Added

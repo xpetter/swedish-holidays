@@ -42,12 +42,14 @@ jobs:
           npm audit
           npm run coverage
           npm run check:package
+          npm run check:docs
+          npm run check:memory
           npm run check:performance
           npm run check:reference
-      - name: Test Chromium and Firefox
+      - name: Test Chromium, Firefox and WebKit
         if: matrix.node-version == 26 && runner.os == 'Linux'
         run: |
-          npx playwright install --with-deps chromium firefox
+          npx playwright install --with-deps chromium firefox webkit
           npm run check:browser
 
   release-package:

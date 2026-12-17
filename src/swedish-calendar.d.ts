@@ -60,8 +60,6 @@ export function getSwedishWeek(isoWeek: number, isoWeekYear: number): DayInfo[];
 export function getEasterSunday(year: number): string;
 export function getMidsummerDay(year: number): string;
 export function getAllSaintsDay(year: number): string;
-type ExactOptions<T extends BusinessDayOptions> = T &
-    Record<Exclude<keyof T, keyof BusinessDayOptions>, never>;
 export interface BusinessCalendar {
     isSwedishBusinessDay(input: DateInput): boolean;
     getNextBusinessDay(input: DateInput): string;
@@ -75,60 +73,60 @@ export interface BusinessCalendar {
     isSwedishBridgeDay(input: DateInput): boolean;
 }
 export function createSwedishCalendar<T extends BusinessDayOptions = BusinessDayOptions>(
-    options?: ExactOptions<T>
+    options?: T
 ): BusinessCalendar;
 /** Check whether the date is a working day. */
 export function isSwedishBusinessDay<T extends BusinessDayOptions = BusinessDayOptions>(
     input: DateInput,
-    options?: ExactOptions<T>
+    options?: T
 ): boolean;
 /** First working date strictly after input. */
 export function getNextBusinessDay<T extends BusinessDayOptions = BusinessDayOptions>(
     input: DateInput,
-    options?: ExactOptions<T>
+    options?: T
 ): string;
 /** Last working date strictly before input. */
 export function getPreviousBusinessDay<T extends BusinessDayOptions = BusinessDayOptions>(
     input: DateInput,
-    options?: ExactOptions<T>
+    options?: T
 ): string;
 /** Shift by a signed number of working days. Zero preserves input. */
 export function addBusinessDays<T extends BusinessDayOptions = BusinessDayOptions>(
     input: DateInput,
     amount: number,
-    options?: ExactOptions<T>
+    options?: T
 ): string;
 /** Signed count including the earlier date and excluding the later date. */
 export function countBusinessDays<T extends BusinessDayOptions = BusinessDayOptions>(
     start: DateInput,
     end: DateInput,
-    options?: ExactOptions<T>
+    options?: T
 ): number;
 /** List single working days between days off. */
 export function getSwedishBridgeDays<T extends BusinessDayOptions = BusinessDayOptions>(
     year: number,
-    options?: ExactOptions<T>
+    options?: T
 ): string[];
 /** List working dates from start inclusive to end exclusive. */
 export function getBusinessDays<T extends BusinessDayOptions = BusinessDayOptions>(
     start: DateInput,
     end: DateInput,
-    options?: ExactOptions<T>
+    options?: T
 ): string[];
 /** Count working days in a month (1–12). */
 export function getBusinessDaysInMonth<T extends BusinessDayOptions = BusinessDayOptions>(
     year: number,
     month: number,
-    options?: ExactOptions<T>
+    options?: T
 ): number;
 /** Last working date in the month, or null if none. */
 export function getLastBusinessDayOfMonth<T extends BusinessDayOptions = BusinessDayOptions>(
     year: number,
     month: number,
-    options?: ExactOptions<T>
+    options?: T
 ): string | null;
 /** Check whether one working day falls between two days off. */
 export function isSwedishBridgeDay<T extends BusinessDayOptions = BusinessDayOptions>(
     input: DateInput,
-    options?: ExactOptions<T>
+    options?: T
 ): boolean;

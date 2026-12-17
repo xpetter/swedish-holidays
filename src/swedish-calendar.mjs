@@ -291,7 +291,7 @@ const SwedishCalendar = (function () {
                 day: '2-digit'
             });
         } catch {
-            throw new TypeError('Unsupported time zone.');
+            throw new TypeError('Unsupported time zone: ' + timeZone);
         }
     }
 
@@ -306,17 +306,50 @@ const SwedishCalendar = (function () {
         return normalizeInputDate(parts.year + '-' + parts.month + '-' + parts.day);
     }
 
+    // Whole dates removed by forward date-line changes in the IANA tz database.
+    // Probe the host rules so aliases and different ICU data sets work too.
+    const dateLineChanges = ['1844-12-31', '1993-08-21', '1994-12-31', '2011-12-30'];
+    function skippedDates(formatter) {
+        const skipped = new Set();
+        if (formatter) {
+            for (const iso of dateLineChanges) {
+                const midnight = Date.parse(iso);
+                // Across UTC offsets -12 through +14, one of these instants
+                // falls inside a normal local day, including 23-hour DST days.
+                const exists = [0, 12, 24].some(
+                    (hour) =>
+                        localDate(new Date(midnight + hour * 3600000), formatter).getTime() ===
+                        midnight
+                );
+                if (!exists) {
+                    skipped.add(midnight);
+                }
+            }
+        }
+        return skipped;
+    }
+
     function readOptions(options) {
         const allowed = ['daysOff', 'workingDays', 'weekendDays', 'timeZone'];
-        if (
-            Object.prototype.toString.call(options) !== '[object Object]' ||
-            Object.keys(options).some((key) => !allowed.includes(key))
-        ) {
-            throw new TypeError('Expected calendar options.');
+        if (Object.prototype.toString.call(options) !== '[object Object]') {
+            throw new TypeError('Expected an object with calendar options.');
         }
-        const { daysOff = [], workingDays = [], weekendDays = [6, 7], timeZone = 'UTC' } = options;
-        if (!Array.isArray(daysOff) || !Array.isArray(workingDays) || !Array.isArray(weekendDays)) {
-            throw new TypeError('Expected arrays for date exceptions and weekend days.');
+        // Match structural TypeScript inputs without reading inherited values or metadata.
+        const owns = (key) => Object.prototype.hasOwnProperty.call(options, key);
+        if (Reflect.ownKeys(options).length && !allowed.some(owns)) {
+            throw new TypeError('Unknown calendar options. Expected ' + allowed.join(', ') + '.');
+        }
+        const settings = Object.create(null);
+        for (const key of allowed) {
+            if (owns(key)) {
+                settings[key] = options[key];
+            }
+        }
+        const { daysOff = [], workingDays = [], weekendDays = [6, 7], timeZone = 'UTC' } = settings;
+        for (const [key, value] of Object.entries({ daysOff, workingDays, weekendDays })) {
+            if (!Array.isArray(value)) {
+                throw new TypeError(key + ' must be an array.');
+            }
         }
         const weekend = new Set(weekendDays);
         for (const day of weekend) {
@@ -332,6 +365,7 @@ const SwedishCalendar = (function () {
             formatter && typeof input !== 'string'
                 ? localDate(input, formatter)
                 : normalizeInputDate(input);
+        const skipped = skippedDates(formatter);
         const overrides = new Map();
         for (const [inputs, working] of [
             [daysOff, false],
@@ -339,23 +373,28 @@ const SwedishCalendar = (function () {
         ]) {
             for (const input of inputs) {
                 const date = parse(input);
+                if (skipped.has(date.getTime())) {
+                    throw new TypeError(toIsoDate(date) + ' does not exist in ' + timeZone + '.');
+                }
                 const year = date.getUTCFullYear();
                 if (!overrides.has(year)) {
                     overrides.set(year, new Map());
                 }
                 const entries = overrides.get(year);
                 if (working && entries.get(date.getTime()) === false) {
-                    throw new TypeError('Conflicting date exceptions.');
+                    throw new TypeError(
+                        toIsoDate(date) + ' cannot appear in both daysOff and workingDays.'
+                    );
                 }
                 entries.set(date.getTime(), working);
             }
         }
-        return { weekend, parse, overrides };
+        return { weekend, parse, overrides, skipped };
     }
 
     /** Snapshot a reusable working schedule. Calendar holiday classifications stay unchanged. */
     function createSwedishCalendar(options = {}) {
-        const { weekend, parse, overrides } = readOptions(options);
+        const { weekend, parse, overrides, skipped } = readOptions(options);
         const years = new Map();
         const regular = (date) => !weekend.has(getIsoDayOfWeek(date));
         // Store only deviations from the repeating weekday pattern.
@@ -372,19 +411,28 @@ const SwedishCalendar = (function () {
             for (const [time, working] of overrides.get(year) ?? []) {
                 entries.set(time, working);
             }
+            for (const time of skipped) {
+                if (new Date(time).getUTCFullYear() === year) {
+                    entries.set(time, false);
+                }
+            }
             cacheYear(years, year, entries);
             return entries;
         }
         function works(date) {
             return changes(date.getUTCFullYear()).get(date.getTime()) ?? regular(date);
         }
+        function neighbor(date, step) {
+            const next = addDays(date, step);
+            return skipped.has(next.getTime()) ? addDays(next, step) : next;
+        }
         function bridge(date) {
             return (
                 date.getTime() > MIN_DATE &&
                 date.getTime() < MAX_DATE &&
                 works(date) &&
-                !works(addDays(date, -1)) &&
-                !works(addDays(date, 1))
+                !works(neighbor(date, -1)) &&
+                !works(neighbor(date, 1))
             );
         }
         // Both limits are midnight UTC. The upper limit is exclusive.
@@ -417,6 +465,9 @@ const SwedishCalendar = (function () {
                 Math.abs(amount) > (MAX_DATE - MIN_DATE) / DAY_MS
             ) {
                 throw new TypeError('Invalid business day offset.');
+            }
+            if (amount === 0 && skipped.has(date.getTime())) {
+                throw new TypeError(toIsoDate(date) + ' does not exist in this time zone.');
             }
             const step = Math.sign(amount);
             let remaining = Math.abs(amount);

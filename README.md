@@ -1,6 +1,6 @@
 # swedish-holidays
 
-[Svensk dokumentation](README.sv.md) · TypeScript declarations included for ESM and CommonJS.
+[Svensk dokumentation](README.sv.md) · [API reference](API.md) · TypeScript declarations included for ESM and CommonJS.
 
 Standalone JavaScript library for Swedish public holidays, red days, work-free days, eves, and ISO week utilities.
 
@@ -361,7 +361,7 @@ office.getNextBusinessDay('2026-05-13'); // 2026-05-16
 office.getBusinessDays('2026-05-14', '2026-05-18'); // ['2026-05-16']
 ```
 
-The factory snapshots its settings and returns the ten business and bridge methods. Omit the options argument on these methods. The same settings are available as the final argument on their standalone equivalents. Only the four keys above are accepted. TypeScript exports `BusinessDayOptions` and `BusinessCalendar`.
+The factory snapshots its settings and returns the ten business and bridge methods. Omit the options argument on these methods. The same settings are available as the final argument on their standalone equivalents. The calendar reads only its own four settings. Inherited settings are ignored. Objects with a recognized setting may carry additional metadata such as a schedule name. An empty object uses defaults. A nonempty object containing only unknown keys throws `TypeError`. TypeScript exports `BusinessDayOptions` and `BusinessCalendar`.
 
 ISO weekdays run from 1 (Monday) to 7 (Sunday). The default weekend is Saturday and Sunday. At least one weekday must remain available. Named public holidays and work-free eves remain days off regardless of weekend settings. Explicit date overrides take precedence. The time zone defaults to UTC and affects Date objects, including exceptions. Date strings already represent civil dates. A schedule leaves the standard Swedish calendar flags unchanged.
 
@@ -380,9 +380,11 @@ Counting and listing use half-open ranges. For example, adding one working day t
 | `getSwedishWeek(isoWeek, isoWeekYear)`                                    | Day records from Monday to Sunday, clipped at the supported limits |
 | `getEasterSunday(year)`, `getMidsummerDay(year)`, `getAllSaintsDay(year)` | Respective holiday date as `YYYY-MM-DD`                            |
 
+A working schedule excludes local dates skipped by date-line changes, including 2011-12-30 in Pacific/Apia. A skipped date can bound an interval, but cannot be a working day, a bridge day or an explicit override. A zero-day shift on a skipped date throws `TypeError`. Bridge checks use the nearest existing neighbors. The library checks known whole-day jumps (1844, 1993, 1994 and 2011) against the host time zone data. New date-line changes may require an update.
+
 ## Time zones and limits
 
-Use a date string for a civil date. A `Date` always selects its UTC day. To use Swedish local time, convert the instant first with `getStockholmDate(instant)`, which uses `Intl` and the Europe/Stockholm time zone.
+Use a date string for a civil date. A `Date` selects its UTC day unless the work schedule sets a time zone. To use Swedish local time, convert the instant first with `getStockholmDate(instant)`, which uses `Intl` and the Europe/Stockholm time zone.
 
 ```js
 const instant = new Date('2026-12-24T23:00:00Z');
@@ -414,8 +416,10 @@ Run `npm run coverage` for line, branch and function coverage. Run `npm run chec
 - `npm run coverage` requires at least 95% line coverage on Node.js 26. The tests include public API fixtures from 1.1.1.
 - `npm run check:reference` compares 400 years of ISO weeks against Python 3 (3.8 or later).
 - `npm run check:performance` compares median counting and listing times for a 20-year interval.
-- `npm run check:package` enforces a 32 KiB compressed size limit.
-- Run `npx playwright install chromium firefox` then `npm run check:browser`. For Chromium only, use `npm run check:browser -- chromium`.
+- `npm run check:package` checks TypeScript 5, 6 and 7 consumers and enforces a 32 KiB compressed size limit.
+- `npm run check:memory` limits retained heap growth to 8 MiB after a full-range count with a 96 MiB old-space limit.
+- `npm run build:docs` generates `API.md` from the public declarations and JSDoc. CI runs `npm run check:docs` to detect stale documentation.
+- Run `npx playwright install chromium firefox webkit` then `npm run check:browser`. For Chromium only, use `npm run check:browser -- chromium`.
 
 ## License
 

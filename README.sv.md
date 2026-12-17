@@ -1,6 +1,6 @@
 # swedish-holidays
 
-[English documentation](README.md)
+[English documentation](README.md) · [API-referens](API.md)
 
 Beräkna svenska helgdagar, arbetsdagar och ISO-veckor i JavaScript. Biblioteket har inga körningsberoenden. TypeScript-deklarationer ingår.
 
@@ -71,13 +71,15 @@ kontor.getBusinessDays('2026-05-14', '2026-05-18'); // ['2026-05-16']
 kontor.getLastBusinessDayOfMonth(2026, 5); // '2026-05-29'
 ```
 
-Schemat kopierar inställningarna och har tio metoder för arbetsdagar och klämdagar. Samma inställningar kan skickas som sista argument till respektive fristående funktion. Bara de fyra nycklarna ovan accepteras. TypeScript-typerna heter `BusinessDayOptions` och `BusinessCalendar`.
+Schemat kopierar inställningarna och har tio metoder för arbetsdagar och klämdagar. Samma inställningar kan skickas som sista argument till respektive fristående funktion. Kalendern läser enbart objektets egna inställningar. Ärvda värden ignoreras. Du kan ange metadata som ett schemanamn tillsammans med minst en giltig inställning. Ett tomt objekt ger standardvärden. Ett objekt med enbart okända nycklar ger `TypeError`. TypeScript-typerna heter `BusinessDayOptions` och `BusinessCalendar`.
 
 `weekendDays` anger veckans lediga dagar enligt ISO (måndag = 1, söndag = 7). Minst en veckodag måste vara tillgänglig. Namngivna helgdagar och arbetsfria aftnar är fortfarande lediga. Datumundantag har högst prioritet. Tidszonen påverkar Date-objekt, även i undantagslistorna. Standardvärdet är UTC. Datumsträngar behåller sitt kalenderdatum.
 
 - `getBusinessDays(start, slut)` ger alla arbetsdatum från och med start fram till men utan slutdatumet. En arbetsdag efter lördag 3 januari 2026 är måndag 5 januari. Intervallet från lördagen fram till måndagen innehåller därför noll arbetsdagar. Ange tisdagen som slutdatum för att inkludera måndagen.
 - `getBusinessDaysInMonth(år, månad)` räknar arbetsdagarna och `getLastBusinessDayOfMonth(år, månad)` ger den sista eller `null` om hela månaden är ledig.
 - `isSwedishBridgeDay(datum)` kontrollerar om en arbetsdag ligger mellan två lediga dagar.
+
+Om en tidszon har hoppat över ett helt dygn, som 30 december 2011 i Pacific/Apia, utesluts datumet från arbetsdagar och klämdagar. Du kan använda det som intervallgräns. Ett datumundantag eller en förflyttning med noll dagar på det datumet ger `TypeError`. Klämdagar beräknas utifrån närmaste existerande grannar. Biblioteket kontrollerar kända dygnshopp 1844, 1993, 1994 och 2011 mot körmiljöns tidszonsdata. Nya ändringar av datumgränsen kan kräva en uppdatering.
 
 ## Fler kalenderfunktioner
 
