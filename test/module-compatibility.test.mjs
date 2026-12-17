@@ -10,6 +10,30 @@ const require = createRequire(import.meta.url);
 const commonjs = require('swedish-holidays');
 const source = readFileSync(new URL('../src/swedish-calendar.js', import.meta.url), 'utf8');
 const argumentsByName = {
+    createSwedishCalendar: [],
+    getPreviousHoliday: ['2026-03-01'],
+    getDaysUntilNextHoliday: ['2026-03-01'],
+    getHolidaysBetween: ['2026-01-01', '2026-02-01'],
+    getSwedishMonth: [2026, 1],
+    getSwedishWeek: [1, 2026],
+    getEasterSunday: [2026],
+    getMidsummerDay: [2026],
+    getAllSaintsDay: [2026],
+    getBusinessDays: ['2026-01-01', '2026-02-01'],
+    getBusinessDaysInMonth: [2026, 2],
+    getLastBusinessDayOfMonth: [2026, 2],
+    isSwedishBridgeDay: ['2026-01-02'],
+    getStockholmDate: [new Date(0)],
+    isSwedishBusinessDay: ['2026-01-02'],
+    getNextBusinessDay: ['2026-01-02'],
+    getPreviousBusinessDay: ['2026-01-02'],
+    addBusinessDays: ['2026-01-02', 3],
+    countBusinessDays: ['2026-01-02', '2026-01-08'],
+    getNextHoliday: ['2026-01-02'],
+    getSwedishBridgeDays: [2026],
+    getSwedishCalendar: [2026],
+    getSwedishPublicHolidays: [2026],
+    getSwedishHolidayEves: [2026],
     getSwedishDayInfo: ['2008-05-01'],
     getSwedishDayInfoByIsoWeek: [25, 5, 2026],
     getIsoDateFromWeek: [25, 5, 2026],
@@ -86,14 +110,8 @@ test('ESM dependency graph loads with browser module semantics and no CommonJS g
             await module.evaluate();
             const api = module.namespace.default;
             const argsByName = ${JSON.stringify(argumentsByName)};
-            const expected = ${JSON.stringify(
-                Object.fromEntries(
-                    Object.entries(argumentsByName).map(([name, args]) => [
-                        name,
-                        JSON.stringify(commonjs[name](...args))
-                    ])
-                )
-            )};
+            argsByName.getStockholmDate = [new Date(0)];
+            const expected = JSON.parse(readFileSync(0,'utf8'));
             assert.deepEqual(Object.keys(module.namespace).sort(), ['default', ...Object.keys(argsByName)].sort());
             for (const [name, args] of Object.entries(argsByName)) {
                 assert.equal(module.namespace[name], api[name], name);
@@ -102,7 +120,32 @@ test('ESM dependency graph loads with browser module semantics and no CommonJS g
             assert.equal('SwedishCalendar' in context, false);
             `
         ],
-        { encoding: 'utf8' }
+        {
+            encoding: 'utf8',
+            input: JSON.stringify(
+                Object.fromEntries(
+                    Object.entries(argumentsByName).map(([name, args]) => [
+                        name,
+                        JSON.stringify(commonjs[name](...args))
+                    ])
+                )
+            )
+        }
     );
     assert.equal(result.status, 0, result.stderr || String(result.error));
+});
+
+test('1.1.1 exports and day records remain compatible', () => {
+    const baseline = JSON.parse(readFileSync(new URL('./api-1.1.1.json', import.meta.url), 'utf8'));
+    for (const api of [commonjs, esm, esm.default]) {
+        for (const name of baseline.exports) {
+            assert.equal(typeof api[name], 'function', name);
+        }
+        for (const expected of baseline.days) {
+            const actual = api.getSwedishDayInfo(expected.date);
+            for (const [field, value] of Object.entries(expected)) {
+                assert.deepEqual(actual[field], value, expected.date + ' ' + field);
+            }
+        }
+    }
 });

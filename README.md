@@ -1,5 +1,7 @@
 # swedish-holidays
 
+[Svensk dokumentation](README.sv.md) · TypeScript declarations included for ESM and CommonJS.
+
 Standalone JavaScript library for Swedish public holidays, red days, work-free days, eves, and ISO week utilities.
 
 ## Features
@@ -320,6 +322,76 @@ The current implementation includes:
 - Annandag jul
 - Nyårsafton
 
+## Business days and annual calendars
+
+```js
+import calendar from 'swedish-holidays';
+
+const due = calendar.addBusinessDays('2026-12-23', 1); // 2026-12-28
+calendar.countBusinessDays('2026-12-23', due); // 1
+const schedule = { daysOff: ['2026-05-15'], workingDays: ['2026-05-16'] };
+calendar.getNextBusinessDay('2026-05-13', schedule); // 2026-05-16
+```
+
+| Function                                   | Result                                                                                                        |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `isSwedishBusinessDay(input, options?)`    | Boolean, defaults to the inverse of `isSwedishWorkFreeDay`                                                    |
+| `getNextBusinessDay(input, options?)`      | First working date strictly after input                                                                       |
+| `getPreviousBusinessDay(input, options?)`  | Last working date strictly before input                                                                       |
+| `addBusinessDays(input, amount, options?)` | Shift by a signed integer, excluding input. Zero preserves input                                              |
+| `countBusinessDays(start, end, options?)`  | Count from the earlier date inclusive to the later date exclusive. Reversed inputs negate the result          |
+| `getSwedishBridgeDays(year, options?)`     | Single working dates between two days off, including across year boundaries when both neighbors are supported |
+| `getNextHoliday(input)`                    | Next named public holiday date strictly after input                                                           |
+| `getSwedishPublicHolidays(year)`           | Public holiday entries from `getSwedishNamedDays`, retaining collisions                                       |
+| `getSwedishHolidayEves(year)`              | Eve entries from `getSwedishNamedDays`                                                                        |
+| `getSwedishCalendar(year)`                 | Chronological array of full day information for every date                                                    |
+
+Date results use `YYYY-MM-DD`. Optional `daysOff` and `workingDays` arrays accept the same inputs as `getSwedishDayInfo`. Exceptions apply only to that call. Conflicting exceptions and searches outside the supported range throw `TypeError`. Work schedules vary by agreement. The [Swedish Public Holidays Act](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-1989253-om-allmanna-helgdagar_sfs-1989-253/) includes Sundays, which the API covers through `isRedDay`.
+
+### Reusable schedules
+
+```js
+const office = calendar.createSwedishCalendar({
+  weekendDays: [6, 7],
+  daysOff: ['2026-05-15'],
+  workingDays: ['2026-05-16'],
+  timeZone: 'Europe/Stockholm'
+});
+office.getNextBusinessDay('2026-05-13'); // 2026-05-16
+office.getBusinessDays('2026-05-14', '2026-05-18'); // ['2026-05-16']
+```
+
+The factory snapshots its settings and returns the ten business and bridge methods. Omit the options argument on these methods. The same settings are available as the final argument on their standalone equivalents. Only the four keys above are accepted. TypeScript exports `BusinessDayOptions` and `BusinessCalendar`.
+
+ISO weekdays run from 1 (Monday) to 7 (Sunday). The default weekend is Saturday and Sunday. At least one weekday must remain available. Named public holidays and work-free eves remain days off regardless of weekend settings. Explicit date overrides take precedence. The time zone defaults to UTC and affects Date objects, including exceptions. Date strings already represent civil dates. A schedule leaves the standard Swedish calendar flags unchanged.
+
+Counting and listing use half-open ranges. For example, adding one working day to Saturday 2026-01-03 gives Monday 2026-01-05. Counting from that Saturday up to Monday yields zero because Monday is excluded. End on Tuesday to include Monday. Both list methods below reject reversed ranges.
+
+| Function                                                                  | Result                                                             |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `getBusinessDays(start, end, options?)`                                   | Working dates in chronological order, excluding end                |
+| `getBusinessDaysInMonth(year, month, options?)`                           | Number of working days in a month                                  |
+| `getLastBusinessDayOfMonth(year, month, options?)`                        | Last working date, or `null` if the month has none                 |
+| `isSwedishBridgeDay(input, options?)`                                     | Whether a working day has two adjacent days off                    |
+| `getPreviousHoliday(input)`                                               | Named public holiday date strictly before input                    |
+| `getDaysUntilNextHoliday(input)`                                          | Calendar days until the next named public holiday                  |
+| `getHolidaysBetween(start, end)`                                          | Named public holiday entries including collisions, excluding end   |
+| `getSwedishMonth(year, month)`                                            | Full day records for a month (1–12)                                |
+| `getSwedishWeek(isoWeek, isoWeekYear)`                                    | Day records from Monday to Sunday, clipped at the supported limits |
+| `getEasterSunday(year)`, `getMidsummerDay(year)`, `getAllSaintsDay(year)` | Respective holiday date as `YYYY-MM-DD`                            |
+
+## Time zones and limits
+
+Use a date string for a civil date. A `Date` always selects its UTC day. To use Swedish local time, convert the instant first with `getStockholmDate(instant)`, which uses `Intl` and the Europe/Stockholm time zone.
+
+```js
+const instant = new Date('2026-12-24T23:00:00Z');
+calendar.getStockholmDate(instant); // 2026-12-25
+calendar.getSwedishDayInfo(instant).date; // 2026-12-24
+```
+
+Modern conventions apply throughout the supported range. ISO week conversions accept week 52 of 1582 for January 1–2, 1583 only. Results after December 31, 9999 throw `TypeError`.
+
 ## Development
 
 Use Node.js 26 (see `.nvmrc`) and npm 12 for development.
@@ -334,6 +406,16 @@ npm run format:check # Prettier (check only)
 
 CI runs tests, lint, and format checks on Node.js 22, 24, and 26.
 Node.js 18 and 20 run the dependency-free tests and ESM check for backward compatibility.
+
+Run `npm run coverage` for line, branch and function coverage. Run `npm run check:package` after the ESM check to install a temporary tarball offline and test ESM, CommonJS and TypeScript consumers. CI also runs on Windows. Pushing a version tag matching `package.json` (for example `v1.2.0` for version 1.2.0) builds a downloadable tarball after all checks pass. Publishing to npm remains manual.
+
+### Regression checks
+
+- `npm run coverage` requires at least 95% line coverage on Node.js 26. The tests include public API fixtures from 1.1.1.
+- `npm run check:reference` compares 400 years of ISO weeks against Python 3 (3.8 or later).
+- `npm run check:performance` compares median counting and listing times for a 20-year interval.
+- `npm run check:package` enforces a 32 KiB compressed size limit.
+- Run `npx playwright install chromium firefox` then `npm run check:browser`. For Chromium only, use `npm run check:browser -- chromium`.
 
 ## License
 

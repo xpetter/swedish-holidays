@@ -1,18 +1,25 @@
 {
   "name": "swedish-holidays",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Standalone JavaScript library for Swedish public holidays, red days, work-free days, eves, and ISO week utilities.",
   "main": "src/swedish-calendar.js",
   "exports": {
     ".": {
-      "import": "./src/swedish-calendar.mjs",
-      "require": "./src/swedish-calendar.js"
+      "import": {
+        "types": "./src/swedish-calendar.d.mts",
+        "default": "./src/swedish-calendar.mjs"
+      },
+      "require": {
+        "types": "./src/swedish-calendar.d.ts",
+        "default": "./src/swedish-calendar.js"
+      }
     }
   },
   "files": [
     "src",
     "scripts/build-esm.mjs",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "README.sv.md"
   ],
   "scripts": {
     "test": "node --test",
@@ -22,7 +29,12 @@
     "build:esm": "node scripts/build-esm.mjs",
     "check:esm": "node scripts/build-esm.mjs --check",
     "pretest": "npm run check:esm",
-    "prepack": "npm run build:esm"
+    "prepack": "npm run build:esm",
+    "coverage": "node --experimental-test-coverage --test-coverage-lines=95 --test",
+    "check:package": "node scripts/check-package.mjs",
+    "check:browser": "node scripts/check-browser.mjs",
+    "check:performance": "node scripts/check-performance.mjs",
+    "check:reference": "python3 scripts/check-reference.py"
   },
   "keywords": [
     "sweden",
@@ -51,7 +63,10 @@
     "@eslint/js": "^10.0.1",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
-    "prettier": "^3.10.3"
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.0.2"
   },
-  "packageManager": "npm@12.2.3"
+  "packageManager": "npm@12.2.3",
+  "types": "./src/swedish-calendar.d.ts"
 }

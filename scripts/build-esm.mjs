@@ -1,6 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const source = readFileSync(new URL('../src/swedish-calendar.js', import.meta.url), 'utf8');
+const source = readFileSync(
+    new URL('../src/swedish-calendar.js', import.meta.url),
+    'utf8'
+).replaceAll('\r\n', '\n');
 const factoryMarker = "})(typeof self !== 'undefined' ? self : this, function () {\n";
 const factoryStart = source.indexOf(factoryMarker);
 const exportStart = source.lastIndexOf('    return {\n');
@@ -25,7 +28,7 @@ const output =
 const destination = new URL('../src/swedish-calendar.mjs', import.meta.url);
 
 if (process.argv.includes('--check')) {
-    if (readFileSync(destination, 'utf8') !== output) {
+    if (readFileSync(destination, 'utf8').replaceAll('\r\n', '\n') !== output) {
         throw new Error('ESM output is stale. Run npm run build:esm.');
     }
 } else {
