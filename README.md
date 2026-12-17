@@ -322,15 +322,18 @@ The current implementation includes:
 
 ## Development
 
+Use Node.js 26 (see `.nvmrc`) and npm 12 for development.
+
 ```bash
-npm install
+npm ci
 npm test             # run the test suite (Node.js built-in test runner)
 npm run lint         # ESLint
 npm run format       # Prettier (write)
 npm run format:check # Prettier (check only)
 ```
 
-Tests, lint, and format checks run automatically in CI (GitHub Actions) on Node 18, 20, and 22.
+CI runs tests, lint, and format checks on Node.js 22, 24, and 26.
+Node.js 18 and 20 run the dependency-free tests and ESM check for backward compatibility.
 
 ## License
 
