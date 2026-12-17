@@ -40,6 +40,7 @@ jobs:
         if: matrix.node-version == 26 && runner.os == 'Linux'
         run: |
           npm audit
+          npm run check:dist
           npm run coverage
           npm run check:package
           npm run check:docs
@@ -66,7 +67,9 @@ jobs:
       - name: Verify release tag and build tarball
         run: |
           test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
-          npm pack
+          npm ci --ignore-scripts
+          npm run check:dist
+          npm pack --ignore-scripts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: swedish-holidays

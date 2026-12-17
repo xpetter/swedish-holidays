@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 1.2.2 - 2026-12-17
+
+### Added
+
+- Standalone minified classic and ES module builds with versioned MIT license headers and source maps.
+- Reproducible Terser builds, browser and package compatibility tests, and compressed size checks.
+- Automatic attachment of the four distribution files when a GitHub Release is published.
+
 ## 1.2.1 - 2026-12-17
 
 ### Fixed

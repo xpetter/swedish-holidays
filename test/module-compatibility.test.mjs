@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import * as esm from 'swedish-holidays';
+import * as minESM from 'swedish-holidays/dist/swedish-calendar.min.mjs';
 
 const require = createRequire(import.meta.url);
 const commonjs = require('swedish-holidays');
@@ -60,6 +61,49 @@ function checkApi(api) {
     }
 }
 
+test('minified CommonJS and ESM match all source exports', () => {
+    const minJS = require('swedish-holidays/dist/swedish-calendar.min.js');
+    checkApi(minJS);
+    checkApi(minESM.default);
+    assert.deepEqual(Object.keys(minESM), Object.keys(esm));
+    const settings = { daysOff: ['2026-01-05'], timeZone: 'Europe/Stockholm' };
+    const reference = commonjs.createSwedishCalendar(settings);
+    for (const api of [minJS, minESM.default]) {
+        for (const name of Object.keys(commonjs)) {
+            assert.equal(api[name].name, commonjs[name].name);
+            assert.equal(minESM[name], minESM.default[name]);
+        }
+        const schedule = api.createSwedishCalendar(settings);
+        assert.deepEqual(Object.keys(schedule), Object.keys(reference));
+        for (const name of Object.keys(schedule)) {
+            const args = argumentsByName[name];
+            assert.deepEqual(schedule[name](...args), reference[name](...args));
+        }
+        assert.throws(() => api.getSwedishDayInfo('2026-02-29'), TypeError);
+    }
+});
+
+test('both minified builds link to versioned, self-contained source maps', () => {
+    const version = require('../package.json').version;
+    for (const ext of ['js', 'mjs']) {
+        const file = 'swedish-calendar.min.' + ext;
+        const url = new URL('../dist/' + file, import.meta.url);
+        const code = readFileSync(url, 'utf8');
+        assert.ok(code.startsWith('/*! swedish-holidays v' + version + ' | Copyright'));
+        assert.ok(code.includes('MIT License */'));
+        assert.ok(code.trimEnd().endsWith('//# sourceMappingURL=' + file + '.map'));
+        const map = JSON.parse(readFileSync(new URL(file + '.map', url), 'utf8'));
+        assert.equal(map.version, 3);
+        assert.equal(map.file, file);
+        assert.ok(map.mappings.length > 0);
+        assert.deepEqual(map.sources, ['../src/swedish-calendar.' + ext]);
+        assert.equal(
+            map.sourcesContent[0],
+            readFileSync(new URL(map.sources[0], url), 'utf8').replaceAll('\r\n', '\n')
+        );
+    }
+});
+
 test('package ESM exports preserve every CommonJS API', () => {
     checkApi(esm.default);
     assert.deepEqual(Object.keys(esm).sort(), ['default', ...Object.keys(commonjs)].sort());
@@ -68,19 +112,24 @@ test('package ESM exports preserve every CommonJS API', () => {
     }
 });
 
-test('browser global and AMD preserve every API', () => {
-    const context = { self: {} };
-    runInNewContext(source, context);
-    checkApi(context.self.SwedishCalendar);
-    let amd;
-    const define = (dependencies, factory) => {
-        assert.equal(dependencies.length, 0);
-        amd = factory();
-    };
-    define.amd = {};
-    runInNewContext(source, { define });
-    checkApi(amd);
-});
+for (const [build, script] of [
+    ['source', source],
+    ['minified', readFileSync(new URL('../dist/swedish-calendar.min.js', import.meta.url), 'utf8')]
+]) {
+    test(build + ' browser global and AMD preserve every API', () => {
+        const context = { self: {} };
+        runInNewContext(script, context);
+        checkApi(context.self.SwedishCalendar);
+        let amd;
+        const define = (dependencies, factory) => {
+            assert.equal(dependencies.length, 0);
+            amd = factory();
+        };
+        define.amd = {};
+        runInNewContext(script, { define });
+        checkApi(amd);
+    });
+}
 
 test('ESM dependency graph loads with browser module semantics and no CommonJS globals', () => {
     const entry = new URL('../src/swedish-calendar.mjs', import.meta.url).href;

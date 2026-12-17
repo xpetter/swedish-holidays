@@ -15,8 +15,8 @@ try {
     }
     const bytes = statSync(join(dir, filename)).size;
     console.log('Tarball bytes', bytes);
-    if (bytes > 32 * 1024) {
-        throw new Error('npm package exceeds 32 KiB');
+    if (bytes > 72 * 1024) {
+        throw new Error('npm package exceeds 72 KiB');
     }
     writeFileSync(join(dir, 'package.json'), '{"private":true}');
     npm(
@@ -25,9 +25,18 @@ try {
     );
     const esm = "import calendar, {addBusinessDays} from 'swedish-holidays';";
     const cjs = "const calendar = require('swedish-holidays'); const {addBusinessDays} = calendar;";
+    const minJS = 'swedish-holidays/dist/swedish-calendar.min.js';
+    const minESM = 'swedish-holidays/dist/swedish-calendar.min.mjs';
+    for (const entry of [minJS, minESM]) {
+        if (!statSync(join(dir, 'node_modules', entry + '.map')).size) {
+            throw new Error('Empty source map for ' + entry);
+        }
+    }
     for (const [mode, source] of [
         ['module', esm],
-        ['commonjs', cjs]
+        ['commonjs', cjs],
+        ['module', esm.replace('swedish-holidays', minESM)],
+        ['commonjs', cjs.replace('swedish-holidays', minJS)]
     ]) {
         execFileSync(
             process.execPath,
@@ -44,6 +53,8 @@ try {
         join(dir, 'consumer.mts'),
         esm +
             `
+ import compact from 'swedish-holidays/dist/swedish-calendar.min.mjs';
+ const dateFromCompact: string=compact.getEasterSunday(2026);
  import type {DayInfo, BusinessDayOptions} from 'swedish-holidays';
  const options:BusinessDayOptions={daysOff:['2026-05-15']};
  const date:string=addBusinessDays(new Date(),1,options);
@@ -63,7 +74,7 @@ try {
     );
     writeFileSync(
         join(dir, 'consumer.cts'),
-        "import c = require('swedish-holidays'); const dates:string[]=c.getSwedishBridgeDays(2026);"
+        "import c = require('swedish-holidays'); const dates:string[]=c.getSwedishBridgeDays(2026); import compact = require('swedish-holidays/dist/swedish-calendar.min.js'); const day:string=compact.getEasterSunday(2026);"
     );
     for (const compiler of ['typescript5', 'typescript6', 'typescript']) {
         execFileSync(

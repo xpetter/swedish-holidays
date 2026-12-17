@@ -19,6 +19,24 @@ const dagar = kalender.countBusinessDays('2026-12-23', '2026-12-28');
 
 I CommonJS används `const kalender = require('swedish-holidays')`. I webbläsaren kan du importera `./src/swedish-calendar.mjs` eller ladda `src/swedish-calendar.js` som ett vanligt skript och använda `SwedishCalendar`.
 
+## Minifierade filer
+
+Använd `dist/swedish-calendar.min.js` för vanliga skripttaggar och `dist/swedish-calendar.min.mjs` för ES-moduler. Båda fungerar fristående. För felsökning kan du lägga motsvarande `.map`-fil i samma katalog. Källkartan innehåller den läsbara källkoden.
+
+```html
+<script src="./dist/swedish-calendar.min.js"></script>
+<script>
+  console.log(SwedishCalendar.isSwedishRedDay('2026-12-25')); // true
+</script>
+```
+
+```js
+import { getEasterSunday } from './dist/swedish-calendar.min.mjs';
+console.log(getEasterSunday(2026)); // 2026-04-05
+```
+
+När taggen finns på GitHub kan du hämta skriptet via `https://cdn.jsdelivr.net/gh/xpetter/swedish-holidays@v1.2.2/dist/swedish-calendar.min.js`. Byt till `.mjs` för ES-modulen. Filerna ingår även i npm-paketet. Kör `npm run build` för att generera dem lokalt och `npm run check:dist` för att kontrollera resultatet.
+
 ## Datum och tid
 
 Ange helst kalenderdatum som `YYYY-MM-DD`. Ett JavaScript-objekt av typen `Date` läses i UTC. Vid svensk midnatt kan UTC-datumet vara dagen innan. Använd `getStockholmDate` när du vill tolka ett klockslag enligt svensk vinter- eller sommartid.

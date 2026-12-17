@@ -16,6 +16,26 @@ Standalone JavaScript library for Swedish public holidays, red days, work-free d
 
 ## Installation
 
+### Minified browser builds
+
+Use `dist/swedish-calendar.min.js` for a classic script or `dist/swedish-calendar.min.mjs` for native modules. Both files are standalone. Keep the matching `.map` file next to the script for debugging. Each map embeds its readable source.
+
+```html
+<script src="./dist/swedish-calendar.min.js"></script>
+<script>
+  console.log(SwedishCalendar.isSwedishRedDay('2026-12-25')); // true
+</script>
+```
+
+```html
+<script type="module">
+  import { getEasterSunday } from './dist/swedish-calendar.min.mjs';
+  console.log(getEasterSunday(2026)); // 2026-04-05
+</script>
+```
+
+After the corresponding tag is pushed, the versioned jsDelivr URL for the classic build is `https://cdn.jsdelivr.net/gh/xpetter/swedish-holidays@v1.2.2/dist/swedish-calendar.min.js`. Use the `.mjs` extension for the module. For an installed package, use `swedish-holidays/dist/swedish-calendar.min.js` with require or `swedish-holidays/dist/swedish-calendar.min.mjs` with import. The default package entry points still use readable code.
+
 ### Direct download
 
 Copy `src/swedish-calendar.js` for CommonJS or classic browser scripts, or the standalone `src/swedish-calendar.mjs` for ESM.
@@ -409,14 +429,15 @@ npm run format:check # Prettier (check only)
 CI runs tests, lint, and format checks on Node.js 22, 24, and 26.
 Node.js 18 and 20 run the dependency-free tests and ESM check for backward compatibility.
 
-Run `npm run coverage` for line, branch and function coverage. Run `npm run check:package` after the ESM check to install a temporary tarball offline and test ESM, CommonJS and TypeScript consumers. CI also runs on Windows. Pushing a version tag matching `package.json` (for example `v1.2.0` for version 1.2.0) builds a downloadable tarball after all checks pass. Publishing to npm remains manual.
+Run `npm run coverage` for line, branch and function coverage. Run `npm run check:package` after the ESM check to install a temporary tarball offline and test ESM, CommonJS and TypeScript consumers. CI also runs on Windows. Pushing a version tag matching `package.json` (for example `v1.2.2` for version 1.2.2) builds a downloadable tarball after all checks pass. When a GitHub Release is published, a separate workflow uploads the two minified builds and both source maps from its tag. Publishing to npm remains manual.
 
 ### Regression checks
 
 - `npm run coverage` requires at least 95% line coverage on Node.js 26. The tests include public API fixtures from 1.1.1.
 - `npm run check:reference` compares 400 years of ISO weeks against Python 3 (3.8 or later).
 - `npm run check:performance` compares median counting and listing times for a 20-year interval.
-- `npm run check:package` checks TypeScript 5, 6 and 7 consumers and enforces a 32 KiB compressed size limit.
+- `npm run check:package` checks TypeScript 5, 6 and 7 consumers and enforces a 72 KiB compressed package limit including both source maps.
+- `npm run check:dist` checks the generated files and limits each minified script to 18 KiB uncompressed and 6 KiB gzipped.
 - `npm run check:memory` limits retained heap growth to 8 MiB after a full-range count with a 96 MiB old-space limit.
 - `npm run build:docs` generates `API.md` from the public declarations and JSDoc. CI runs `npm run check:docs` to detect stale documentation.
 - Run `npx playwright install chromium firefox webkit` then `npm run check:browser`. For Chromium only, use `npm run check:browser -- chromium`.
@@ -428,7 +449,7 @@ Run `npm run coverage` for line, branch and function coverage. Run `npm run chec
 ## Maintaining module builds
 
 `src/swedish-calendar.js` is the source of truth for the calendar implementation.
-After changing it, run `npm run build:esm` and commit the generated standalone ESM file.
-`npm test` checks that the generated file is current, and `npm pack` regenerates it before packaging.
+After changing the source or package version, run `npm run build` and commit the generated standalone ESM file and the four files in `dist/`. Terser is a development dependency.
+`npm test` checks the ESM source and compares the minified APIs with the originals. CI checks the generated files byte for byte. `npm pack` runs the full build before packaging.
 The compatibility tests load the module graph as ESM without CommonJS interop and verify every
 export against CommonJS, classic browser globals, and AMD.
