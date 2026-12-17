@@ -57,17 +57,25 @@ export interface LocalizedNamedDay extends NamedDay {
 }
 export type DayResult<O> = O extends { locale: string } ? LocalizedDayInfo : DayInfo;
 export type NamedResult<O> = O extends { locale: string } ? LocalizedNamedDay : NamedDay;
-export function getSwedishDayInfo<O extends LocaleOptions = LocaleOptions>(
+export function getSwedishDayInfo<O extends LocaleOptions | undefined>(
     input: DateInput,
-    options?: O
+    options: O
 ): DayResult<O>;
+export function getSwedishDayInfo(input: DateInput): DayInfo;
+export function getSwedishDayInfo(input: DateInput, options?: LocaleOptions): DayInfo;
 export function getStockholmDate(instant: Date): string;
-export function getSwedishDayInfoByIsoWeek<O extends LocaleOptions = LocaleOptions>(
+export function getSwedishDayInfoByIsoWeek<O extends LocaleOptions | undefined>(
     week: number,
     weekday: number,
     year: number,
-    options?: O
+    options: O
 ): DayResult<O>;
+export function getSwedishDayInfoByIsoWeek(
+    week: number,
+    weekday: number,
+    year: number,
+    options?: LocaleOptions
+): DayInfo;
 export function getIsoDateFromWeek(week: number, weekday: number, year: number): string;
 export function getDateFromIsoWeek(week: number, weekday: number, year: number): Date;
 export function getIsoWeeksInYear(year: number): number;
@@ -75,89 +83,136 @@ export function isSwedishPublicHoliday(input: DateInput): boolean;
 export function isSwedishRedDay(input: DateInput): boolean;
 export function isSwedishWorkFreeDay(input: DateInput): boolean;
 export function isSwedishHolidayEve(input: DateInput): boolean;
-export function getSwedishNamedDays<O extends LocaleOptions = LocaleOptions>(
+export function getSwedishNamedDays<O extends LocaleOptions | undefined>(
     year: number,
-    options?: O
+    options: O
 ): NamedResult<O>[];
-export function getSwedishPublicHolidays<O extends LocaleOptions = LocaleOptions>(
+export function getSwedishNamedDays(year: number): NamedDay[];
+export function getSwedishNamedDays(year: number, options?: LocaleOptions): NamedDay[];
+export function getSwedishPublicHolidays<O extends LocaleOptions | undefined>(
     year: number,
-    options?: O
+    options: O
 ): NamedResult<O>[];
-export function getSwedishHolidayEves<O extends LocaleOptions = LocaleOptions>(
+export function getSwedishPublicHolidays(year: number): NamedDay[];
+export function getSwedishPublicHolidays(year: number, options?: LocaleOptions): NamedDay[];
+export function getSwedishHolidayEves<O extends LocaleOptions | undefined>(
     year: number,
-    options?: O
+    options: O
 ): NamedResult<O>[];
+export function getSwedishHolidayEves(year: number): NamedDay[];
+export function getSwedishHolidayEves(year: number, options?: LocaleOptions): NamedDay[];
 export function getSwedishRedDays(year: number): string[];
 export function getSwedishWorkFreeDays(year: number): string[];
-export function getSwedishCalendar<O extends LocaleOptions = LocaleOptions>(
+export function getSwedishCalendar<O extends LocaleOptions | undefined>(
     year: number,
-    options?: O
+    options: O
 ): DayResult<O>[];
+export function getSwedishCalendar(year: number): DayInfo[];
+export function getSwedishCalendar(year: number, options?: LocaleOptions): DayInfo[];
 export function getNextHoliday(input: DateInput): string;
 
 export function getPreviousHoliday(input: DateInput): string;
 export function getDaysUntilNextHoliday(input: DateInput): number;
-export function getHolidaysBetween<O extends LocaleOptions = LocaleOptions>(
+export function getHolidaysBetween<O extends LocaleOptions | undefined>(
     start: DateInput,
     end: DateInput,
-    options?: O
+    options: O
 ): NamedResult<O>[];
-export function getSwedishMonth<O extends LocaleOptions = LocaleOptions>(
+export function getHolidaysBetween(
+    start: DateInput,
+    end: DateInput,
+    options?: LocaleOptions
+): NamedDay[];
+export function getSwedishMonth<O extends LocaleOptions | undefined>(
     year: number,
     month: number,
-    options?: O
+    options: O
 ): DayResult<O>[];
-export function getSwedishWeek<O extends LocaleOptions = LocaleOptions>(
+export function getSwedishMonth(year: number, month: number, options?: LocaleOptions): DayInfo[];
+export function getSwedishWeek<O extends LocaleOptions | undefined>(
     isoWeek: number,
     isoWeekYear: number,
-    options?: O
+    options: O
 ): DayResult<O>[];
+export function getSwedishWeek(
+    isoWeek: number,
+    isoWeekYear: number,
+    options?: LocaleOptions
+): DayInfo[];
 export function getEasterSunday(year: number): string;
 export function getMidsummerDay(year: number): string;
 export function getAllSaintsDay(year: number): string;
+export type EffectiveLocale<D, O> = D extends { locale: string } ? D : O;
 export interface BusinessCalendar<Defaults extends LocaleOptions = LocaleOptions> {
     registerLocale(locale: string, pack: Pick<LocalePack, 'holidays'>): void;
-    getSwedishDayInfo<O extends LocaleOptions = Defaults>(
+    getSwedishDayInfo<O extends LocaleOptions | undefined>(
         input: DateInput,
-        options?: O
-    ): DayResult<O>;
-    getSwedishDayInfoByIsoWeek<O extends LocaleOptions = Defaults>(
+        options: O
+    ): DayResult<EffectiveLocale<Defaults, O>>;
+    getSwedishDayInfo(input: DateInput): DayResult<Defaults>;
+    getSwedishDayInfo(input: DateInput, options?: LocaleOptions): DayResult<Defaults>;
+    getSwedishDayInfoByIsoWeek<O extends LocaleOptions | undefined>(
         week: number,
         weekday: number,
         year: number,
-        options?: O
-    ): DayResult<O>;
-    getSwedishNamedDays<O extends LocaleOptions = Defaults>(
+        options: O
+    ): DayResult<EffectiveLocale<Defaults, O>>;
+    getSwedishDayInfoByIsoWeek(
+        week: number,
+        weekday: number,
         year: number,
-        options?: O
-    ): NamedResult<O>[];
-    getSwedishPublicHolidays<O extends LocaleOptions = Defaults>(
+        options?: LocaleOptions
+    ): DayResult<Defaults>;
+    getSwedishNamedDays<O extends LocaleOptions | undefined>(
         year: number,
-        options?: O
-    ): NamedResult<O>[];
-    getSwedishHolidayEves<O extends LocaleOptions = Defaults>(
+        options: O
+    ): NamedResult<EffectiveLocale<Defaults, O>>[];
+    getSwedishNamedDays(year: number): NamedResult<Defaults>[];
+    getSwedishNamedDays(year: number, options?: LocaleOptions): NamedResult<Defaults>[];
+    getSwedishPublicHolidays<O extends LocaleOptions | undefined>(
         year: number,
-        options?: O
-    ): NamedResult<O>[];
-    getSwedishCalendar<O extends LocaleOptions = Defaults>(
+        options: O
+    ): NamedResult<EffectiveLocale<Defaults, O>>[];
+    getSwedishPublicHolidays(year: number): NamedResult<Defaults>[];
+    getSwedishPublicHolidays(year: number, options?: LocaleOptions): NamedResult<Defaults>[];
+    getSwedishHolidayEves<O extends LocaleOptions | undefined>(
         year: number,
-        options?: O
-    ): DayResult<O>[];
-    getHolidaysBetween<O extends LocaleOptions = Defaults>(
+        options: O
+    ): NamedResult<EffectiveLocale<Defaults, O>>[];
+    getSwedishHolidayEves(year: number): NamedResult<Defaults>[];
+    getSwedishHolidayEves(year: number, options?: LocaleOptions): NamedResult<Defaults>[];
+    getSwedishCalendar<O extends LocaleOptions | undefined>(
+        year: number,
+        options: O
+    ): DayResult<EffectiveLocale<Defaults, O>>[];
+    getSwedishCalendar(year: number): DayResult<Defaults>[];
+    getSwedishCalendar(year: number, options?: LocaleOptions): DayResult<Defaults>[];
+    getHolidaysBetween<O extends LocaleOptions | undefined>(
         start: DateInput,
         end: DateInput,
-        options?: O
-    ): NamedResult<O>[];
-    getSwedishMonth<O extends LocaleOptions = Defaults>(
+        options: O
+    ): NamedResult<EffectiveLocale<Defaults, O>>[];
+    getHolidaysBetween(
+        start: DateInput,
+        end: DateInput,
+        options?: LocaleOptions
+    ): NamedResult<Defaults>[];
+    getSwedishMonth<O extends LocaleOptions | undefined>(
         year: number,
         month: number,
-        options?: O
-    ): DayResult<O>[];
-    getSwedishWeek<O extends LocaleOptions = Defaults>(
+        options: O
+    ): DayResult<EffectiveLocale<Defaults, O>>[];
+    getSwedishMonth(year: number, month: number, options?: LocaleOptions): DayResult<Defaults>[];
+    getSwedishWeek<O extends LocaleOptions | undefined>(
         isoWeek: number,
         isoWeekYear: number,
-        options?: O
-    ): DayResult<O>[];
+        options: O
+    ): DayResult<EffectiveLocale<Defaults, O>>[];
+    getSwedishWeek(
+        isoWeek: number,
+        isoWeekYear: number,
+        options?: LocaleOptions
+    ): DayResult<Defaults>[];
     isSwedishBusinessDay(input: DateInput): boolean;
     getNextBusinessDay(input: DateInput): string;
     getPreviousBusinessDay(input: DateInput): string;
@@ -169,9 +224,10 @@ export interface BusinessCalendar<Defaults extends LocaleOptions = LocaleOptions
     getLastBusinessDayOfMonth(year: number, month: number): string | null;
     isSwedishBridgeDay(input: DateInput): boolean;
 }
-export function createSwedishCalendar<T extends BusinessDayOptions = BusinessDayOptions>(
-    options?: T
-): BusinessCalendar<T & LocaleOptions>;
+export function createSwedishCalendar<T extends BusinessDayOptions | undefined>(
+    options: T
+): BusinessCalendar<T extends undefined ? LocaleOptions : T & LocaleOptions>;
+export function createSwedishCalendar(options?: BusinessDayOptions): BusinessCalendar;
 /** Check whether the date is a working day. */
 export function isSwedishBusinessDay<T extends BusinessDayOptions = BusinessDayOptions>(
     input: DateInput,

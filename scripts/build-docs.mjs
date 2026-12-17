@@ -26,20 +26,22 @@ const lines = [
     '| --- | --- |'
 ];
 for (const name of Object.keys(calendar).sort()) {
-    const fn = declarations.find((item) => item.name.text === name);
+    const overloads = declarations.filter((item) => item.name.text === name);
     const summary = summaries.get(name);
-    if (!fn || !summary) {
+    if (!overloads.length || !summary) {
         throw new Error('Missing declaration or JSDoc for ' + name);
     }
-    const signature = fn
-        .getText()
-        .replace(/^export function /, '')
-        .replace(/;$/, '')
-        .replace(/\s+/g, ' ')
-        .replace(/\( /g, '(')
-        .replace(/ \)/g, ')')
-        .replaceAll('|', '\\|');
-    lines.push('| `' + signature + '` | ' + summary + ' |');
+    for (const fn of overloads) {
+        const signature = fn
+            .getText()
+            .replace(/^export function /, '')
+            .replace(/;$/, '')
+            .replace(/\s+/g, ' ')
+            .replace(/\( /g, '(')
+            .replace(/ \)/g, ')')
+            .replaceAll('|', '\\|');
+        lines.push('| `' + signature + '` | ' + summary + ' |');
+    }
 }
 lines.push('## Types');
 for (const item of types.statements.filter(

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 1.3.1 - 2026-12-17
+
+### Fixed
+
+- Restored direct use of single-input calendar queries as callbacks for `Array.from()` and `Array.prototype.map()`.
+- Preserved optional settings in TypeScript `Parameters<T>` for calendar queries and the calendar factory.
+- Corrected TypeScript results when locale options may be undefined and supported class getters for locale selection.
+- Kept regional translations separate per calendar and rejected empty or inherited holiday dictionaries.
+- Clarified Swedish Midsummer labels in French, German and Icelandic.
+
+### Performance
+
+- Reused date formatters across regional queries with a bounded cache of 32 locales.
+
 ## 1.3.0 - 2026-12-17
 
 ### Added

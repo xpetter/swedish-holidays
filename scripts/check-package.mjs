@@ -78,6 +78,29 @@ try {
  const month:string=calendar.getSwedishMonth(2026,1,{locale:'sv'})[0].monthName;
  translated.registerLocale('es',{holidays:{christmas_day:'Navidad'}});
  const holiday:string=translated.getSwedishNamedDays(2026,{locale:'fr'})[0].name;
+ const mapped:string[]=['2026-12-24'].map(translated.getSwedishDayInfo).map(day=>day.dayName);
+ const original:string[]=['2026-12-24'].map(calendar.getSwedishDayInfo).map(day=>day.dayNameSv);
+ const fallback:string=translated.getSwedishDayInfo('2026-12-24',undefined).dayName;
+ const fromDates:DayInfo[]=Array.from(['2026-12-24'], calendar.getSwedishDayInfo);
+ const fromNames:string[]=Array.from([2026],translated.getSwedishNamedDays)[0].map(day=>day.name);
+ const plainArgs:Parameters<typeof calendar.getSwedishDayInfo>=['2026-12-24'];
+ const localizedArgs:Parameters<typeof calendar.getSwedishDayInfo>=['2026-12-24',{locale:'de'}];
+ calendar.getSwedishDayInfo(...plainArgs);
+ calendar.getSwedishDayInfo(...localizedArgs);
+ const listArgs:Parameters<typeof translated.getSwedishNamedDays>=[2026,{locale:'fr'}];
+ translated.getSwedishNamedDays(...listArgs);
+ const weekArgs:Parameters<typeof calendar.getSwedishWeek>=[1,2026,{locale:'en'}];
+ const factoryArgs:Parameters<typeof calendar.createSwedishCalendar>=[{locale:'fr',timeZone:'UTC'}];
+ calendar.createSwedishCalendar(...factoryArgs).getSwedishWeek(...weekArgs);
+ // @ts-expect-error a numeric index is not a public locale option
+ const invalidArgs:Parameters<typeof calendar.getSwedishDayInfo>=['2026-12-24',0];
+ declare const maybeOptions: {locale:string} | undefined;
+ // @ts-expect-error an omitted locale has no localized fields
+ calendar.getSwedishDayInfo('2026-12-24',maybeOptions).dayName;
+ // @ts-expect-error an omitted locale has no localized names
+ calendar.getSwedishNamedDays(2026,maybeOptions)[0].name;
+ // @ts-expect-error a calendar with an optional locale may return a plain day
+ calendar.createSwedishCalendar(maybeOptions).getSwedishDayInfo('2026-12-24').dayName;
  // @ts-expect-error locale must be a language tag
  calendar.getSwedishDayInfo('2026-01-01',{locale:42});
  import type {DayInfo, BusinessDayOptions} from 'swedish-holidays';

@@ -36,7 +36,7 @@ import { getEasterSunday } from './dist/swedish-calendar.min.mjs';
 console.log(getEasterSunday(2026)); // 2026-04-05
 ```
 
-När taggen finns på GitHub kan du hämta skriptet via `https://cdn.jsdelivr.net/gh/xpetter/swedish-holidays@v1.3.0/dist/swedish-calendar.min.js`. Byt till `.mjs` för ES-modulen. Filerna ingår även i npm-paketet. Kör `npm run build` för att generera dem lokalt och `npm run check:dist` för att kontrollera resultatet.
+När taggen finns på GitHub kan du hämta skriptet via `https://cdn.jsdelivr.net/gh/xpetter/swedish-holidays@v1.3.1/dist/swedish-calendar.min.js`. Byt till `.mjs` för ES-modulen. Filerna ingår även i npm-paketet. Kör `npm run build` för att generera dem lokalt och `npm run check:dist` för att kontrollera resultatet.
 
 ## Språk
 
@@ -61,7 +61,9 @@ Språkvalet påverkar bara visningen. `timeZone` styr vilket datum ett klockslag
 - Dagar får `locale`, `dayName`, `monthName` och `dateLabel`. `holidayName` och `holidayNames` följer valt språk. De svenska namnen finns i `dayNameSv`, `holidayNameSv` och `holidayNamesSv`.
 - Använd `holidayKey` eller `holidayKeys` för att identifiera högtider oavsett språk. Listor över namngivna dagar får `name` och `locale` och behåller `key` och `nameSv`.
 
-Egna språk gäller bara den aktuella kalendern och måste stödjas av `Intl`. Saknade översättningar visas på svenska. De inbyggda språken kan inte skrivas över. Se alla 23 nycklar i [det svenska språkpaketet](src/locales/sv.mjs). Varje språkpaket kan importeras som en egen ES-modul, exempelvis `swedish-holidays/locales/nb`.
+Du kan använda `Array.from(dates, getSwedishDayInfo)` och `dates.map(getSwedishDayInfo)`. Funktioner som tar ett datum eller år följt av språkval ignorerar ett icke-negativt säkert heltal som andra argument eftersom JavaScript skickar indexet där. För att välja språk kan du skriva `dates.map(date => getSwedishDayInfo(date, { locale: 'en' }))`.
+
+Egna språk gäller bara den aktuella kalendern och måste stödjas av `Intl`. Ange minst en översättning. Ett regionalt paket som `pt-BR` har företräde framför `pt`. Om inget regionalt paket matchar söker kalendern efter grundspråket. Saknade översättningar visas på svenska. De inbyggda språken kan inte skrivas över. Se alla 23 nycklar i [det svenska språkpaketet](src/locales/sv.mjs). Varje språkpaket kan importeras som en egen ES-modul, exempelvis `swedish-holidays/locales/nb`.
 
 ## Datum och tid
 
@@ -115,7 +117,7 @@ kontor.getBusinessDays('2026-05-14', '2026-05-18'); // ['2026-05-16']
 kontor.getLastBusinessDayOfMonth(2026, 5); // '2026-05-29'
 ```
 
-Schemat kopierar inställningarna och har metoder för både kalenderuppslag och arbetsscheman. Samma inställningar kan skickas som sista argument till respektive fristående funktion. Kalendern läser enbart objektets egna inställningar. Ärvda värden ignoreras. Du kan ange metadata som ett schemanamn tillsammans med minst en giltig inställning. Ett tomt objekt ger standardvärden. Ett objekt med enbart okända nycklar ger `TypeError`. TypeScript-typerna heter `BusinessDayOptions` och `BusinessCalendar`.
+Schemat kopierar inställningarna och har metoder för både kalenderuppslag och arbetsscheman. Samma inställningar kan skickas som sista argument till respektive fristående funktion. Schemainställningar måste vara objektets egna egenskaper. Språket kan även anges via en getter för `locale` på en klass. Du kan ange metadata som ett schemanamn tillsammans med minst en giltig inställning. Ett tomt objekt ger standardvärden. Ett objekt med enbart okända nycklar ger `TypeError`. TypeScript-typerna heter `BusinessDayOptions` och `BusinessCalendar`.
 
 `weekendDays` anger veckans lediga dagar enligt ISO (måndag = 1, söndag = 7). Minst en veckodag måste vara tillgänglig. Namngivna helgdagar och arbetsfria aftnar är fortfarande lediga. Datumundantag har högst prioritet. Tidszonen påverkar Date-objekt, även i undantagslistorna. Standardvärdet är UTC. Datumsträngar behåller sitt kalenderdatum.
 

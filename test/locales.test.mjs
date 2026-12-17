@@ -173,3 +173,110 @@ test('regional tags select the correct holiday, weekday and month on each calend
         assert.equal(c.getSwedishDayInfo('2026-05-17').holidayKey, null);
     }
 });
+
+for (const [method, collect] of [
+    ['Array.map', (values, fn) => values.map(fn)],
+    ['Array.from', (values, fn) => Array.from(new Set(values), fn)]
+]) {
+    test('unary calendar queries remain usable as ' + method + ' callbacks', () => {
+        for (const api of [
+            calendar,
+            calendar.createSwedishCalendar({ locale: 'de' }),
+            min,
+            require('swedish-holidays')
+        ]) {
+            for (const name of [
+                'getSwedishDayInfo',
+                'getSwedishCalendar',
+                'getSwedishNamedDays',
+                'getSwedishPublicHolidays',
+                'getSwedishHolidayEves'
+            ]) {
+                const values = name === 'getSwedishDayInfo' ? [eve, '2026-12-25'] : [2026, 2027];
+                assert.deepEqual(
+                    collect(values, api[name]),
+                    values.map((value) => api[name](value))
+                );
+                assert.throws(() => api[name](values[0], -1), TypeError);
+                assert.throws(() => api[name](values[0], 0.5), TypeError);
+            }
+        }
+    });
+}
+
+test('custom regions are independent and prefer exact matches over a base pack', () => {
+    const c = calendar.createSwedishCalendar({ locale: 'pt-PT' });
+    const register = (tag, name) => c.registerLocale(tag, { holidays: { christmas_eve: name } });
+    register('pt-pt', 'Portugal');
+    register('pt-BR', 'Brasil');
+    const label = (locale) => c.getSwedishDayInfo(eve, { locale }).holidayName;
+    assert.equal(label('pt-AO'), 'Julafton');
+    register('pt', 'Base');
+    assert.equal(label('pt-AO'), 'Base');
+    assert.equal(label('pt-br'), 'Brasil');
+    assert.equal(c.getSwedishDayInfo(eve).holidayName, 'Portugal');
+    register('pt-PT', 'Updated');
+    assert.equal(c.getSwedishDayInfo(eve).holidayName, 'Updated');
+    assert.throws(() => c.registerLocale('pt-PT', { holidays: {} }), TypeError);
+    assert.throws(
+        () =>
+            c.registerLocale('pt-PT', Object.create({ holidays: { christmas_eve: 'prototype' } })),
+        TypeError
+    );
+    assert.equal(label('pt-PT'), 'Updated');
+});
+
+test('locale getters work on class instances without inheriting schedule overrides', () => {
+    class Settings {
+        name = 'Example';
+        get locale() {
+            return 'de';
+        }
+        get workingDays() {
+            throw Error('inherited schedule setting');
+        }
+    }
+    const settings = new Settings();
+    const c = calendar.createSwedishCalendar(settings);
+    assert.equal(c.getSwedishDayInfo(eve).holidayName, 'Heiligabend');
+    assert.equal(calendar.getSwedishDayInfo(eve, settings).dayName, 'Donnerstag');
+    assert.equal(c.isSwedishBusinessDay('2026-12-25'), false);
+});
+
+test('regional formatters are reused and evicted without caching holiday names', () => {
+    const original = Intl.DateTimeFormat;
+    let calls = 0;
+    Intl.DateTimeFormat = new Proxy(original, {
+        construct(target, args) {
+            calls++;
+            return new target(...args);
+        }
+    });
+    try {
+        const query = (locale) => calendar.getSwedishDayInfo(eve, { locale }).dateLabel;
+        const first = query('en-NZ');
+        const before = calls;
+        for (let i = 0; i < 10; i++) {
+            assert.equal(query('en-NZ'), first);
+        }
+        assert.equal(calls, before);
+        for (let i = 100; i < 135; i++) {
+            query('en-' + i);
+        }
+        const after = calls;
+        assert.equal(query('en-NZ'), first);
+        assert.ok(calls > after);
+    } finally {
+        Intl.DateTimeFormat = original;
+    }
+});
+
+test('Midsummer labels describe the Swedish celebration', () => {
+    for (const [locale, name] of [
+        ['fr', 'Fête de la mi-été'],
+        ['is', 'Miðsumarsdagur'],
+        ['de', 'Mittsommertag']
+    ]) {
+        assert.equal(calendar.getSwedishDayInfo('2026-06-20', { locale }).holidayName, name);
+    }
+});

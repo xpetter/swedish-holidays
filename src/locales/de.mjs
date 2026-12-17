@@ -17,7 +17,7 @@ export default {
         whit_monday_observance: 'Pfingstmontag',
         national_day: 'Schwedischer Nationalfeiertag',
         midsummer_eve: 'Mittsommerabend',
-        midsummer_day: 'Mittsommerfest',
+        midsummer_day: 'Mittsommertag',
         all_saints_eve: 'Vorabend von Allerheiligen',
         all_saints_day: 'Allerheiligen',
         christmas_eve: 'Heiligabend',

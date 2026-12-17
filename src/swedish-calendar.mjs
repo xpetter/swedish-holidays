@@ -16,7 +16,7 @@ const SwedishCalendar = (function () {
         observance: 2
     };
 
-    const MAX_CACHED_YEARS = 32;
+    const MAX_CACHE_ENTRIES = 32;
     const NAMED_DAY_CACHE = new Map();
 
     // Built-in translations (generated from src/locales)
@@ -162,8 +162,8 @@ const SwedishCalendar = (function () {
             pentecost_sunday: 'Hvítasunnudagur',
             whit_monday_observance: 'Annar í hvítasunnu',
             national_day: 'Þjóðhátíðardagur Svíþjóðar',
-            midsummer_eve: 'Jónsmessunótt',
-            midsummer_day: 'Jónsmessa',
+            midsummer_eve: 'Miðsumarsaftan',
+            midsummer_day: 'Miðsumarsdagur',
             all_saints_eve: 'Allraheilagramessuaftan',
             all_saints_day: 'Allraheilagramessa',
             christmas_eve: 'Aðfangadagur',
@@ -187,8 +187,8 @@ const SwedishCalendar = (function () {
             pentecost_sunday: 'Dimanche de Pentecôte',
             whit_monday_observance: 'Lundi de Pentecôte',
             national_day: 'Fête nationale suédoise',
-            midsummer_eve: 'Veille de la Saint-Jean',
-            midsummer_day: 'Saint-Jean',
+            midsummer_eve: 'Veille de la fête de la mi-été',
+            midsummer_day: 'Fête de la mi-été',
             all_saints_eve: 'Veille de la Toussaint',
             all_saints_day: 'Toussaint',
             christmas_eve: 'Réveillon de Noël',
@@ -213,7 +213,7 @@ const SwedishCalendar = (function () {
             whit_monday_observance: 'Pfingstmontag',
             national_day: 'Schwedischer Nationalfeiertag',
             midsummer_eve: 'Mittsommerabend',
-            midsummer_day: 'Mittsommerfest',
+            midsummer_day: 'Mittsommertag',
             all_saints_eve: 'Vorabend von Allerheiligen',
             all_saints_day: 'Allerheiligen',
             christmas_eve: 'Heiligabend',
@@ -235,6 +235,24 @@ const SwedishCalendar = (function () {
         }
     }
 
+    const dateFormats = new Map();
+    function formatsFor(locale) {
+        let formats = dateFormats.get(locale);
+        if (!formats) {
+            const options = { timeZone: 'UTC', calendar: 'gregory' };
+            formats = {
+                labels: new Intl.DateTimeFormat(locale, {
+                    ...options,
+                    weekday: 'long',
+                    month: 'long'
+                }),
+                longDate: new Intl.DateTimeFormat(locale, { ...options, dateStyle: 'long' })
+            };
+            cacheEntry(dateFormats, locale, formats);
+        }
+        return formats;
+    }
+
     // Only presentation depends on locale. Shared date caches contain Swedish records.
     class DisplayLanguage {
         constructor(locale, holidays, formatLocale = locale) {
@@ -244,24 +262,15 @@ const SwedishCalendar = (function () {
         }
 
         dateFields(date) {
-            const options = { timeZone: 'UTC', calendar: 'gregory' };
-            this.labels ??= new Intl.DateTimeFormat(this.formatLocale, {
-                ...options,
-                weekday: 'long',
-                month: 'long'
-            });
-            this.longDate ??= new Intl.DateTimeFormat(this.formatLocale, {
-                ...options,
-                dateStyle: 'long'
-            });
+            const { labels, longDate } = formatsFor(this.formatLocale);
             const parts = Object.fromEntries(
-                this.labels.formatToParts(date).map(({ type, value }) => [type, value])
+                labels.formatToParts(date).map(({ type, value }) => [type, value])
             );
             return {
                 dayName:
                     this.locale === 'sv' ? getSwedishWeekdayName(date.getUTCDay()) : parts.weekday,
                 monthName: parts.month,
-                dateLabel: this.longDate.format(date)
+                dateLabel: longDate.format(date)
             };
         }
 
@@ -276,6 +285,21 @@ const SwedishCalendar = (function () {
             new DisplayLanguage(code, names)
         ])
     );
+    // Array.from and map both supply a zero-based index as the second argument.
+    function queryOptions(options) {
+        return Number.isSafeInteger(options) && options >= 0 ? undefined : options;
+    }
+
+    function hasLocale(options) {
+        for (let obj = options; obj && obj !== Object.prototype; obj = Object.getPrototypeOf(obj)) {
+            const descriptor = Object.getOwnPropertyDescriptor(obj, 'locale');
+            if (descriptor) {
+                return obj === options || typeof descriptor.get === 'function';
+            }
+        }
+        return false;
+    }
+
     function localeOption(options) {
         if (options === undefined) {
             return undefined;
@@ -283,7 +307,7 @@ const SwedishCalendar = (function () {
         if (!options || typeof options !== 'object' || Array.isArray(options)) {
             throw new TypeError('Expected locale options.');
         }
-        return Object.prototype.hasOwnProperty.call(options, 'locale') ? options.locale : undefined;
+        return hasLocale(options) ? options.locale : undefined;
     }
 
     function display(options, custom, fallback) {
@@ -297,11 +321,11 @@ const SwedishCalendar = (function () {
         }
         const tag = parseLocale(locale);
         const code = tag?.language === 'no' ? 'nb' : tag?.language;
-        const language = custom?.get(code) ?? builtins.get(code);
+        const language = custom?.get(tag?.baseName) ?? custom?.get(code) ?? builtins.get(code);
         if (!language) {
             return builtins.get('sv');
         }
-        return tag.baseName === code
+        return tag.baseName === language.formatLocale
             ? language
             : new DisplayLanguage(code, language.holidays, tag.baseName);
     }
@@ -313,7 +337,8 @@ const SwedishCalendar = (function () {
             options === undefined ? selected : display(options, custom, defaultLocale);
         return {
             registerLocale(locale, pack) {
-                const code = parseLocale(locale)?.language;
+                const tag = parseLocale(locale);
+                const code = tag?.language;
                 if (
                     !code ||
                     code === 'no' ||
@@ -324,11 +349,18 @@ const SwedishCalendar = (function () {
                         'Expected a supported language other than the built-in languages.'
                     );
                 }
-                if (!pack || Object.prototype.toString.call(pack.holidays) !== '[object Object]') {
-                    throw new TypeError('Expected a holidays dictionary.');
+                const holidays =
+                    pack && Object.prototype.hasOwnProperty.call(pack, 'holidays')
+                        ? pack.holidays
+                        : undefined;
+                if (
+                    Object.prototype.toString.call(holidays) !== '[object Object]' ||
+                    !Object.keys(holidays).length
+                ) {
+                    throw new TypeError('Expected a non-empty holidays dictionary.');
                 }
                 const names = Object.create(null);
-                for (const [key, name] of Object.entries(pack.holidays)) {
+                for (const [key, name] of Object.entries(holidays)) {
                     if (
                         !Object.prototype.hasOwnProperty.call(translations.sv, key) ||
                         typeof name !== 'string' ||
@@ -338,18 +370,23 @@ const SwedishCalendar = (function () {
                     }
                     names[key] = name;
                 }
-                custom.set(code, new DisplayLanguage(code, names));
+                custom.set(tag.baseName, new DisplayLanguage(code, names, tag.baseName));
                 selected = display(undefined, custom, defaultLocale);
             },
-            getSwedishDayInfo: (input, opts) => getSwedishDayInfo(parse(input), select(opts)),
+            getSwedishDayInfo: (input, opts) =>
+                getSwedishDayInfo(parse(input), select(queryOptions(opts))),
             getSwedishDayInfoByIsoWeek: (week, day, year, opts) =>
                 getSwedishDayInfoByIsoWeek(week, day, year, select(opts)),
-            getSwedishCalendar: (year, opts) => getSwedishCalendar(year, select(opts)),
+            getSwedishCalendar: (year, opts) =>
+                getSwedishCalendar(year, select(queryOptions(opts))),
             getSwedishMonth: (year, month, opts) => getSwedishMonth(year, month, select(opts)),
             getSwedishWeek: (week, year, opts) => getSwedishWeek(week, year, select(opts)),
-            getSwedishNamedDays: (year, opts) => getSwedishNamedDays(year, select(opts)),
-            getSwedishPublicHolidays: (year, opts) => getSwedishPublicHolidays(year, select(opts)),
-            getSwedishHolidayEves: (year, opts) => getSwedishHolidayEves(year, select(opts)),
+            getSwedishNamedDays: (year, opts) =>
+                getSwedishNamedDays(year, select(queryOptions(opts))),
+            getSwedishPublicHolidays: (year, opts) =>
+                getSwedishPublicHolidays(year, select(queryOptions(opts))),
+            getSwedishHolidayEves: (year, opts) =>
+                getSwedishHolidayEves(year, select(queryOptions(opts))),
             getHolidaysBetween: (start, end, opts) =>
                 getHolidaysBetween(parse(start), parse(end), select(opts))
         };
@@ -359,7 +396,7 @@ const SwedishCalendar = (function () {
 
     /** Describe a calendar date, optionally adding localized names and a formatted date. */
     function getSwedishDayInfo(input, options) {
-        const lang = display(options);
+        const lang = display(queryOptions(options));
         const date = normalizeInputDate(input);
         const year = date.getUTCFullYear();
         const isoDate = toIsoDate(date);
@@ -476,7 +513,7 @@ const SwedishCalendar = (function () {
 
     /** List named days in date order, retaining collisions. */
     function getSwedishNamedDays(year, options) {
-        const lang = display(options);
+        const lang = display(queryOptions(options));
         validateYear(year);
         return Array.from(buildNamedDaysMap(year).values())
             .flat()
@@ -509,12 +546,14 @@ const SwedishCalendar = (function () {
 
     /** Return one entry per named public holiday, including collisions. */
     function getSwedishPublicHolidays(year, options) {
-        return getSwedishNamedDays(year, options).filter((day) => day.kind === 'public_holiday');
+        return getSwedishNamedDays(year, queryOptions(options)).filter(
+            (day) => day.kind === 'public_holiday'
+        );
     }
 
     /** Return all named eves in chronological order. */
     function getSwedishHolidayEves(year, options) {
-        return getSwedishNamedDays(year, options).filter((day) => day.kind === 'eve');
+        return getSwedishNamedDays(year, queryOptions(options)).filter((day) => day.kind === 'eve');
     }
 
     /** Return the next named public holiday date, excluding the input date. */
@@ -525,7 +564,7 @@ const SwedishCalendar = (function () {
 
     /** Return full day information for every date in a year. */
     function getSwedishCalendar(year, options) {
-        const lang = display(options);
+        const lang = display(queryOptions(options));
         validateYear(year);
         const days = [];
         for (
@@ -689,13 +728,16 @@ const SwedishCalendar = (function () {
             throw new TypeError('Expected an object with calendar options.');
         }
         // Match structural TypeScript inputs without reading inherited values or metadata.
-        const owns = (key) => Object.prototype.hasOwnProperty.call(options, key);
-        if (Reflect.ownKeys(options).length && !allowed.some(owns)) {
+        const recognized = (key) =>
+            key === 'locale'
+                ? hasLocale(options)
+                : Object.prototype.hasOwnProperty.call(options, key);
+        if (Reflect.ownKeys(options).length && !allowed.some(recognized)) {
             throw new TypeError('Unknown calendar options. Expected ' + allowed.join(', ') + '.');
         }
         const settings = Object.create(null);
         for (const key of allowed) {
-            if (owns(key)) {
+            if (recognized(key)) {
                 settings[key] = options[key];
             }
         }
@@ -770,7 +812,7 @@ const SwedishCalendar = (function () {
                     entries.set(time, false);
                 }
             }
-            cacheYear(years, year, entries);
+            cacheEntry(years, year, entries);
             return entries;
         }
         function works(date) {
@@ -937,11 +979,11 @@ const SwedishCalendar = (function () {
         return schedule(options).isSwedishBridgeDay(input);
     }
 
-    function cacheYear(cache, year, value) {
-        if (cache.size >= MAX_CACHED_YEARS) {
+    function cacheEntry(cache, key, value) {
+        if (cache.size >= MAX_CACHE_ENTRIES) {
             cache.delete(cache.keys().next().value);
         }
-        cache.set(year, value);
+        cache.set(key, value);
     }
 
     function isDayOff(day) {
@@ -1047,7 +1089,7 @@ const SwedishCalendar = (function () {
                 map.set(day.date, [day]);
             }
         }
-        cacheYear(NAMED_DAY_CACHE, year, map);
+        cacheEntry(NAMED_DAY_CACHE, year, map);
         return map;
     }
 

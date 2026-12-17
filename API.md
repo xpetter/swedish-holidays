@@ -6,44 +6,59 @@ See the [guide](README.md) for date boundaries, schedule settings and examples.
 
 ## Functions
 
-| Signature                                                                                                                                     | Description                                                                       |
-| --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `addBusinessDays<T extends BusinessDayOptions = BusinessDayOptions>(input: DateInput, amount: number, options?: T): string`                   | Shift by a signed number of working days. Zero preserves input.                   |
-| `countBusinessDays<T extends BusinessDayOptions = BusinessDayOptions>(start: DateInput, end: DateInput, options?: T): number`                 | Signed count including the earlier date and excluding the later date.             |
-| `createSwedishCalendar<T extends BusinessDayOptions = BusinessDayOptions>(options?: T): BusinessCalendar<T & LocaleOptions>`                  | Create a working schedule with its own locale, translations and time zone.        |
-| `getAllSaintsDay(year: number): string`                                                                                                       | All Saints' Day as YYYY-MM-DD.                                                    |
-| `getBusinessDays<T extends BusinessDayOptions = BusinessDayOptions>(start: DateInput, end: DateInput, options?: T): string[]`                 | List working dates from start inclusive to end exclusive.                         |
-| `getBusinessDaysInMonth<T extends BusinessDayOptions = BusinessDayOptions>(year: number, month: number, options?: T): number`                 | Count working days in a month (1–12).                                             |
-| `getDateFromIsoWeek(week: number, weekday: number, year: number): Date`                                                                       | Convert an ISO week date to midnight UTC.                                         |
-| `getDaysUntilNextHoliday(input: DateInput): number`                                                                                           | Calendar days to the next named holiday, excluding today.                         |
-| `getEasterSunday(year: number): string`                                                                                                       | Easter Sunday as YYYY-MM-DD.                                                      |
-| `getHolidaysBetween<O extends LocaleOptions = LocaleOptions>(start: DateInput, end: DateInput, options?: O): NamedResult<O>[]`                | Named holiday entries in [start,end), including collisions.                       |
-| `getIsoDateFromWeek(week: number, weekday: number, year: number): string`                                                                     | Convert an ISO week date to YYYY-MM-DD.                                           |
-| `getIsoWeeksInYear(year: number): number`                                                                                                     | Count ISO weeks in a year.                                                        |
-| `getLastBusinessDayOfMonth<T extends BusinessDayOptions = BusinessDayOptions>(year: number, month: number, options?: T): string \| null`      | Last working date in the month, or null if none.                                  |
-| `getMidsummerDay(year: number): string`                                                                                                       | Midsummer Day as YYYY-MM-DD.                                                      |
-| `getNextBusinessDay<T extends BusinessDayOptions = BusinessDayOptions>(input: DateInput, options?: T): string`                                | First working date strictly after input.                                          |
-| `getNextHoliday(input: DateInput): string`                                                                                                    | Return the next named public holiday date, excluding the input date.              |
-| `getPreviousBusinessDay<T extends BusinessDayOptions = BusinessDayOptions>(input: DateInput, options?: T): string`                            | Last working date strictly before input.                                          |
-| `getPreviousHoliday(input: DateInput): string`                                                                                                | Previous named public holiday, strictly before input.                             |
-| `getStockholmDate(instant: Date): string`                                                                                                     | Convert an instant to its calendar date in Europe/Stockholm.                      |
-| `getSwedishBridgeDays<T extends BusinessDayOptions = BusinessDayOptions>(year: number, options?: T): string[]`                                | List single working days between days off.                                        |
-| `getSwedishCalendar<O extends LocaleOptions = LocaleOptions>(year: number, options?: O): DayResult<O>[]`                                      | Return full day information for every date in a year.                             |
-| `getSwedishDayInfo<O extends LocaleOptions = LocaleOptions>(input: DateInput, options?: O): DayResult<O>`                                     | Describe a calendar date, optionally adding localized names and a formatted date. |
-| `getSwedishDayInfoByIsoWeek<O extends LocaleOptions = LocaleOptions>(week: number, weekday: number, year: number, options?: O): DayResult<O>` | Describe an ISO week date (Monday = 1).                                           |
-| `getSwedishHolidayEves<O extends LocaleOptions = LocaleOptions>(year: number, options?: O): NamedResult<O>[]`                                 | Return all named eves in chronological order.                                     |
-| `getSwedishMonth<O extends LocaleOptions = LocaleOptions>(year: number, month: number, options?: O): DayResult<O>[]`                          | All dates in a calendar month (1–12), with full day information.                  |
-| `getSwedishNamedDays<O extends LocaleOptions = LocaleOptions>(year: number, options?: O): NamedResult<O>[]`                                   | List named days in date order, retaining collisions.                              |
-| `getSwedishPublicHolidays<O extends LocaleOptions = LocaleOptions>(year: number, options?: O): NamedResult<O>[]`                              | Return one entry per named public holiday, including collisions.                  |
-| `getSwedishRedDays(year: number): string[]`                                                                                                   | List red dates in chronological order.                                            |
-| `getSwedishWeek<O extends LocaleOptions = LocaleOptions>(isoWeek: number, isoWeekYear: number, options?: O): DayResult<O>[]`                  | Monday to Sunday in an ISO week, clipped to supported dates.                      |
-| `getSwedishWorkFreeDays(year: number): string[]`                                                                                              | List work-free dates in chronological order.                                      |
-| `isSwedishBridgeDay<T extends BusinessDayOptions = BusinessDayOptions>(input: DateInput, options?: T): boolean`                               | Check whether one working day falls between two days off.                         |
-| `isSwedishBusinessDay<T extends BusinessDayOptions = BusinessDayOptions>(input: DateInput, options?: T): boolean`                             | Check whether the date is a working day.                                          |
-| `isSwedishHolidayEve(input: DateInput): boolean`                                                                                              | Check for a named eve.                                                            |
-| `isSwedishPublicHoliday(input: DateInput): boolean`                                                                                           | Check for a named public holiday.                                                 |
-| `isSwedishRedDay(input: DateInput): boolean`                                                                                                  | Check for a Sunday or named public holiday.                                       |
-| `isSwedishWorkFreeDay(input: DateInput): boolean`                                                                                             | Check for a red day, Saturday or work-free eve.                                   |
+| Signature                                                                                                                                                 | Description                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `addBusinessDays<T extends BusinessDayOptions = BusinessDayOptions>(input: DateInput, amount: number, options?: T): string`                               | Shift by a signed number of working days. Zero preserves input.                   |
+| `countBusinessDays<T extends BusinessDayOptions = BusinessDayOptions>(start: DateInput, end: DateInput, options?: T): number`                             | Signed count including the earlier date and excluding the later date.             |
+| `createSwedishCalendar<T extends BusinessDayOptions \| undefined>(options: T): BusinessCalendar<T extends undefined ? LocaleOptions : T & LocaleOptions>` | Create a working schedule with its own locale, translations and time zone.        |
+| `createSwedishCalendar(options?: BusinessDayOptions): BusinessCalendar`                                                                                   | Create a working schedule with its own locale, translations and time zone.        |
+| `getAllSaintsDay(year: number): string`                                                                                                                   | All Saints' Day as YYYY-MM-DD.                                                    |
+| `getBusinessDays<T extends BusinessDayOptions = BusinessDayOptions>(start: DateInput, end: DateInput, options?: T): string[]`                             | List working dates from start inclusive to end exclusive.                         |
+| `getBusinessDaysInMonth<T extends BusinessDayOptions = BusinessDayOptions>(year: number, month: number, options?: T): number`                             | Count working days in a month (1–12).                                             |
+| `getDateFromIsoWeek(week: number, weekday: number, year: number): Date`                                                                                   | Convert an ISO week date to midnight UTC.                                         |
+| `getDaysUntilNextHoliday(input: DateInput): number`                                                                                                       | Calendar days to the next named holiday, excluding today.                         |
+| `getEasterSunday(year: number): string`                                                                                                                   | Easter Sunday as YYYY-MM-DD.                                                      |
+| `getHolidaysBetween<O extends LocaleOptions \| undefined>(start: DateInput, end: DateInput, options: O): NamedResult<O>[]`                                | Named holiday entries in [start,end), including collisions.                       |
+| `getHolidaysBetween(start: DateInput, end: DateInput, options?: LocaleOptions): NamedDay[]`                                                               | Named holiday entries in [start,end), including collisions.                       |
+| `getIsoDateFromWeek(week: number, weekday: number, year: number): string`                                                                                 | Convert an ISO week date to YYYY-MM-DD.                                           |
+| `getIsoWeeksInYear(year: number): number`                                                                                                                 | Count ISO weeks in a year.                                                        |
+| `getLastBusinessDayOfMonth<T extends BusinessDayOptions = BusinessDayOptions>(year: number, month: number, options?: T): string \| null`                  | Last working date in the month, or null if none.                                  |
+| `getMidsummerDay(year: number): string`                                                                                                                   | Midsummer Day as YYYY-MM-DD.                                                      |
+| `getNextBusinessDay<T extends BusinessDayOptions = BusinessDayOptions>(input: DateInput, options?: T): string`                                            | First working date strictly after input.                                          |
+| `getNextHoliday(input: DateInput): string`                                                                                                                | Return the next named public holiday date, excluding the input date.              |
+| `getPreviousBusinessDay<T extends BusinessDayOptions = BusinessDayOptions>(input: DateInput, options?: T): string`                                        | Last working date strictly before input.                                          |
+| `getPreviousHoliday(input: DateInput): string`                                                                                                            | Previous named public holiday, strictly before input.                             |
+| `getStockholmDate(instant: Date): string`                                                                                                                 | Convert an instant to its calendar date in Europe/Stockholm.                      |
+| `getSwedishBridgeDays<T extends BusinessDayOptions = BusinessDayOptions>(year: number, options?: T): string[]`                                            | List single working days between days off.                                        |
+| `getSwedishCalendar<O extends LocaleOptions \| undefined>(year: number, options: O): DayResult<O>[]`                                                      | Return full day information for every date in a year.                             |
+| `getSwedishCalendar(year: number): DayInfo[]`                                                                                                             | Return full day information for every date in a year.                             |
+| `getSwedishCalendar(year: number, options?: LocaleOptions): DayInfo[]`                                                                                    | Return full day information for every date in a year.                             |
+| `getSwedishDayInfo<O extends LocaleOptions \| undefined>(input: DateInput, options: O): DayResult<O>`                                                     | Describe a calendar date, optionally adding localized names and a formatted date. |
+| `getSwedishDayInfo(input: DateInput): DayInfo`                                                                                                            | Describe a calendar date, optionally adding localized names and a formatted date. |
+| `getSwedishDayInfo(input: DateInput, options?: LocaleOptions): DayInfo`                                                                                   | Describe a calendar date, optionally adding localized names and a formatted date. |
+| `getSwedishDayInfoByIsoWeek<O extends LocaleOptions \| undefined>(week: number, weekday: number, year: number, options: O): DayResult<O>`                 | Describe an ISO week date (Monday = 1).                                           |
+| `getSwedishDayInfoByIsoWeek(week: number, weekday: number, year: number, options?: LocaleOptions): DayInfo`                                               | Describe an ISO week date (Monday = 1).                                           |
+| `getSwedishHolidayEves<O extends LocaleOptions \| undefined>(year: number, options: O): NamedResult<O>[]`                                                 | Return all named eves in chronological order.                                     |
+| `getSwedishHolidayEves(year: number): NamedDay[]`                                                                                                         | Return all named eves in chronological order.                                     |
+| `getSwedishHolidayEves(year: number, options?: LocaleOptions): NamedDay[]`                                                                                | Return all named eves in chronological order.                                     |
+| `getSwedishMonth<O extends LocaleOptions \| undefined>(year: number, month: number, options: O): DayResult<O>[]`                                          | All dates in a calendar month (1–12), with full day information.                  |
+| `getSwedishMonth(year: number, month: number, options?: LocaleOptions): DayInfo[]`                                                                        | All dates in a calendar month (1–12), with full day information.                  |
+| `getSwedishNamedDays<O extends LocaleOptions \| undefined>(year: number, options: O): NamedResult<O>[]`                                                   | List named days in date order, retaining collisions.                              |
+| `getSwedishNamedDays(year: number): NamedDay[]`                                                                                                           | List named days in date order, retaining collisions.                              |
+| `getSwedishNamedDays(year: number, options?: LocaleOptions): NamedDay[]`                                                                                  | List named days in date order, retaining collisions.                              |
+| `getSwedishPublicHolidays<O extends LocaleOptions \| undefined>(year: number, options: O): NamedResult<O>[]`                                              | Return one entry per named public holiday, including collisions.                  |
+| `getSwedishPublicHolidays(year: number): NamedDay[]`                                                                                                      | Return one entry per named public holiday, including collisions.                  |
+| `getSwedishPublicHolidays(year: number, options?: LocaleOptions): NamedDay[]`                                                                             | Return one entry per named public holiday, including collisions.                  |
+| `getSwedishRedDays(year: number): string[]`                                                                                                               | List red dates in chronological order.                                            |
+| `getSwedishWeek<O extends LocaleOptions \| undefined>(isoWeek: number, isoWeekYear: number, options: O): DayResult<O>[]`                                  | Monday to Sunday in an ISO week, clipped to supported dates.                      |
+| `getSwedishWeek(isoWeek: number, isoWeekYear: number, options?: LocaleOptions): DayInfo[]`                                                                | Monday to Sunday in an ISO week, clipped to supported dates.                      |
+| `getSwedishWorkFreeDays(year: number): string[]`                                                                                                          | List work-free dates in chronological order.                                      |
+| `isSwedishBridgeDay<T extends BusinessDayOptions = BusinessDayOptions>(input: DateInput, options?: T): boolean`                                           | Check whether one working day falls between two days off.                         |
+| `isSwedishBusinessDay<T extends BusinessDayOptions = BusinessDayOptions>(input: DateInput, options?: T): boolean`                                         | Check whether the date is a working day.                                          |
+| `isSwedishHolidayEve(input: DateInput): boolean`                                                                                                          | Check for a named eve.                                                            |
+| `isSwedishPublicHoliday(input: DateInput): boolean`                                                                                                       | Check for a named public holiday.                                                 |
+| `isSwedishRedDay(input: DateInput): boolean`                                                                                                              | Check for a Sunday or named public holiday.                                       |
+| `isSwedishWorkFreeDay(input: DateInput): boolean`                                                                                                         | Check for a red day, Saturday or work-free eve.                                   |
 
 ## Types
 
@@ -155,49 +170,85 @@ export type DayResult<O> = O extends { locale: string } ? LocalizedDayInfo : Day
 export type NamedResult<O> = O extends { locale: string } ? LocalizedNamedDay : NamedDay;
 ```
 
+### EffectiveLocale
+
+```ts
+export type EffectiveLocale<D, O> = D extends { locale: string } ? D : O;
+```
+
 ### BusinessCalendar
 
 ```ts
 export interface BusinessCalendar<Defaults extends LocaleOptions = LocaleOptions> {
   registerLocale(locale: string, pack: Pick<LocalePack, 'holidays'>): void;
-  getSwedishDayInfo<O extends LocaleOptions = Defaults>(
+  getSwedishDayInfo<O extends LocaleOptions | undefined>(
     input: DateInput,
-    options?: O
-  ): DayResult<O>;
-  getSwedishDayInfoByIsoWeek<O extends LocaleOptions = Defaults>(
+    options: O
+  ): DayResult<EffectiveLocale<Defaults, O>>;
+  getSwedishDayInfo(input: DateInput): DayResult<Defaults>;
+  getSwedishDayInfo(input: DateInput, options?: LocaleOptions): DayResult<Defaults>;
+  getSwedishDayInfoByIsoWeek<O extends LocaleOptions | undefined>(
     week: number,
     weekday: number,
     year: number,
-    options?: O
-  ): DayResult<O>;
-  getSwedishNamedDays<O extends LocaleOptions = Defaults>(
+    options: O
+  ): DayResult<EffectiveLocale<Defaults, O>>;
+  getSwedishDayInfoByIsoWeek(
+    week: number,
+    weekday: number,
     year: number,
-    options?: O
-  ): NamedResult<O>[];
-  getSwedishPublicHolidays<O extends LocaleOptions = Defaults>(
+    options?: LocaleOptions
+  ): DayResult<Defaults>;
+  getSwedishNamedDays<O extends LocaleOptions | undefined>(
     year: number,
-    options?: O
-  ): NamedResult<O>[];
-  getSwedishHolidayEves<O extends LocaleOptions = Defaults>(
+    options: O
+  ): NamedResult<EffectiveLocale<Defaults, O>>[];
+  getSwedishNamedDays(year: number): NamedResult<Defaults>[];
+  getSwedishNamedDays(year: number, options?: LocaleOptions): NamedResult<Defaults>[];
+  getSwedishPublicHolidays<O extends LocaleOptions | undefined>(
     year: number,
-    options?: O
-  ): NamedResult<O>[];
-  getSwedishCalendar<O extends LocaleOptions = Defaults>(year: number, options?: O): DayResult<O>[];
-  getHolidaysBetween<O extends LocaleOptions = Defaults>(
+    options: O
+  ): NamedResult<EffectiveLocale<Defaults, O>>[];
+  getSwedishPublicHolidays(year: number): NamedResult<Defaults>[];
+  getSwedishPublicHolidays(year: number, options?: LocaleOptions): NamedResult<Defaults>[];
+  getSwedishHolidayEves<O extends LocaleOptions | undefined>(
+    year: number,
+    options: O
+  ): NamedResult<EffectiveLocale<Defaults, O>>[];
+  getSwedishHolidayEves(year: number): NamedResult<Defaults>[];
+  getSwedishHolidayEves(year: number, options?: LocaleOptions): NamedResult<Defaults>[];
+  getSwedishCalendar<O extends LocaleOptions | undefined>(
+    year: number,
+    options: O
+  ): DayResult<EffectiveLocale<Defaults, O>>[];
+  getSwedishCalendar(year: number): DayResult<Defaults>[];
+  getSwedishCalendar(year: number, options?: LocaleOptions): DayResult<Defaults>[];
+  getHolidaysBetween<O extends LocaleOptions | undefined>(
     start: DateInput,
     end: DateInput,
-    options?: O
-  ): NamedResult<O>[];
-  getSwedishMonth<O extends LocaleOptions = Defaults>(
+    options: O
+  ): NamedResult<EffectiveLocale<Defaults, O>>[];
+  getHolidaysBetween(
+    start: DateInput,
+    end: DateInput,
+    options?: LocaleOptions
+  ): NamedResult<Defaults>[];
+  getSwedishMonth<O extends LocaleOptions | undefined>(
     year: number,
     month: number,
-    options?: O
-  ): DayResult<O>[];
-  getSwedishWeek<O extends LocaleOptions = Defaults>(
+    options: O
+  ): DayResult<EffectiveLocale<Defaults, O>>[];
+  getSwedishMonth(year: number, month: number, options?: LocaleOptions): DayResult<Defaults>[];
+  getSwedishWeek<O extends LocaleOptions | undefined>(
     isoWeek: number,
     isoWeekYear: number,
-    options?: O
-  ): DayResult<O>[];
+    options: O
+  ): DayResult<EffectiveLocale<Defaults, O>>[];
+  getSwedishWeek(
+    isoWeek: number,
+    isoWeekYear: number,
+    options?: LocaleOptions
+  ): DayResult<Defaults>[];
   isSwedishBusinessDay(input: DateInput): boolean;
   getNextBusinessDay(input: DateInput): string;
   getPreviousBusinessDay(input: DateInput): string;
