@@ -153,10 +153,12 @@
     };
 
     // Per-year cache to avoid rebuilding the named-day map on every lookup.
+    const MAX_CACHED_YEARS = 32;
     const NAMED_DAY_CACHE = new Map();
 
     // -- Public API -----------------------------------------------------------
 
+    /** Describe a YYYY-MM-DD string or the UTC date of an instant. */
     function getSwedishDayInfo(input) {
         const date = normalizeInputDate(input);
         const year = date.getUTCFullYear();
@@ -164,17 +166,10 @@
         const dayOfWeek = date.getUTCDay();
         const isoWeekData = getIsoWeekData(date);
 
-        const namedDays = buildNamedDaysMap(year).get(isoDate) ?? [];
+        const { namedDays, isSaturday, isSunday, isPublicHoliday, isRedDay, isWorkFreeDay, isEve } =
+            classify(date, isoDate);
         const primaryNamedDay = namedDays[0] ?? null;
-
-        const isSaturday = dayOfWeek === 6;
-        const isSunday = dayOfWeek === 0;
         const isWeekend = isSaturday || isSunday;
-
-        const isPublicHoliday = namedDays.some((day) => day.kind === 'public_holiday');
-        const isRedDay = isSunday || isPublicHoliday;
-        const isWorkFreeDay = computeWorkFree(namedDays, isSaturday, isRedDay);
-        const isEve = namedDays.some((day) => day.kind === 'eve');
 
         // holidayType reflects the kind of named day only. For Sundays that
         // are not also named, use isSunday / isRedDay instead.
@@ -200,22 +195,33 @@
             holidayName: primaryNamedDay ? primaryNamedDay.nameSv : null,
             holidayNames: namedDays.map((day) => day.nameSv),
             holidayType,
-            nextDayIsWorkFree: isDateWorkFreeInternal(addDays(date, 1))
+            // January 1 is always work-free, including beyond our upper bound.
+            nextDayIsWorkFree: isoDate === '9999-12-31' || classify(addDays(date, 1)).isWorkFreeDay
         };
     }
 
+    /** Describe an ISO week date (Monday = 1). */
     function getSwedishDayInfoByIsoWeek(isoWeek, isoDayOfWeek, isoWeekYear) {
         return getSwedishDayInfo(getDateFromIsoWeek(isoWeek, isoDayOfWeek, isoWeekYear));
     }
 
+    /** Convert an ISO week date to YYYY-MM-DD. */
     function getIsoDateFromWeek(isoWeek, isoDayOfWeek, isoWeekYear) {
         return toIsoDate(getDateFromIsoWeek(isoWeek, isoDayOfWeek, isoWeekYear));
     }
 
+    /** Convert an ISO week date to midnight UTC. */
     function getDateFromIsoWeek(isoWeek, isoDayOfWeek, isoWeekYear) {
-        validateYear(isoWeekYear);
+        // January 1–2, 1583 belong to the last ISO week of 1582.
+        if (isoWeekYear !== 1582) {
+            validateYear(isoWeekYear);
+        }
 
-        if (!Number.isInteger(isoWeek) || isoWeek < 1 || isoWeek > getIsoWeeksInYear(isoWeekYear)) {
+        if (
+            !Number.isInteger(isoWeek) ||
+            isoWeek < 1 ||
+            isoWeek > getIsoWeekData(createDate(isoWeekYear, 12, 28)).isoWeek
+        ) {
             throw new TypeError('Invalid ISO week number for the given year.');
         }
 
@@ -227,30 +233,36 @@
         const januaryFourthIsoDay = getIsoDayOfWeek(januaryFourth);
         const startOfIsoWeekOne = addDays(januaryFourth, 1 - januaryFourthIsoDay);
 
-        return addDays(startOfIsoWeekOne, (isoWeek - 1) * 7 + (isoDayOfWeek - 1));
+        return checkedDate(addDays(startOfIsoWeekOne, (isoWeek - 1) * 7 + (isoDayOfWeek - 1)));
     }
 
+    /** Count ISO weeks in a year. */
     function getIsoWeeksInYear(year) {
         validateYear(year);
         return getIsoWeekData(createDate(year, 12, 28)).isoWeek;
     }
 
+    /** Check for a named public holiday. */
     function isSwedishPublicHoliday(input) {
-        return getSwedishDayInfo(input).isPublicHoliday;
+        return classify(normalizeInputDate(input)).isPublicHoliday;
     }
 
+    /** Check for a Sunday or named public holiday. */
     function isSwedishRedDay(input) {
-        return getSwedishDayInfo(input).isRedDay;
+        return classify(normalizeInputDate(input)).isRedDay;
     }
 
+    /** Check for a red day, Saturday or work-free eve. */
     function isSwedishWorkFreeDay(input) {
-        return getSwedishDayInfo(input).isWorkFreeDay;
+        return classify(normalizeInputDate(input)).isWorkFreeDay;
     }
 
+    /** Check for a named eve. */
     function isSwedishHolidayEve(input) {
-        return getSwedishDayInfo(input).isEve;
+        return classify(normalizeInputDate(input)).isEve;
     }
 
+    /** List named days in date order, retaining collisions. */
     function getSwedishNamedDays(year) {
         validateYear(year);
         return Array.from(buildNamedDaysMap(year).values())
@@ -264,50 +276,452 @@
             .sort((a, b) => a.date.localeCompare(b.date));
     }
 
+    /** List red dates in chronological order. */
     function getSwedishRedDays(year) {
-        return collectMatchingDates(year, (d) => isSwedishRedDay(d));
+        return collectMatchingDates(year, (day) => day.isRedDay);
     }
 
+    /** List work-free dates in chronological order. */
     function getSwedishWorkFreeDays(year) {
-        return collectMatchingDates(year, (d) => isSwedishWorkFreeDay(d));
+        return collectMatchingDates(year, (day) => day.isWorkFreeDay);
     }
 
-    // -- Internal helpers -----------------------------------------------------
+    /** Convert an instant to its calendar date in Europe/Stockholm. */
+    function getStockholmDate(instant) {
+        stockholmFormatter ??= dateFormatter('Europe/Stockholm');
+        return toIsoDate(localDate(instant, stockholmFormatter));
+    }
+    let stockholmFormatter;
 
-    // Internal work-free check that operates on a Date object directly.
-    // Avoids recursion through getSwedishDayInfo (which calls this in turn).
-    function isDateWorkFreeInternal(date) {
-        const year = date.getUTCFullYear();
+    /** Return one entry per named public holiday, including collisions. */
+    function getSwedishPublicHolidays(year) {
+        return getSwedishNamedDays(year).filter((day) => day.kind === 'public_holiday');
+    }
 
-        // Only reachable via nextDayIsWorkFree for 9999-12-31: the following
-        // day is January 1 of year 10000, which is Nyårsdagen and work-free.
-        if (year > 9999) {
-            return true;
+    /** Return all named eves in chronological order. */
+    function getSwedishHolidayEves(year) {
+        return getSwedishNamedDays(year).filter((day) => day.kind === 'eve');
+    }
+
+    /** Return the next named public holiday date, excluding the input date. */
+    function getNextHoliday(input) {
+        const date = normalizeInputDate(input);
+        return toIsoDate(findFollowing(date, 1, (day) => day.isPublicHoliday));
+    }
+
+    /** Return full day information for every date in a year. */
+    function getSwedishCalendar(year) {
+        validateYear(year);
+        const days = [];
+        for (
+            let date = createDate(year, 1, 1);
+            date.getUTCFullYear() === year;
+            date = addDays(date, 1)
+        ) {
+            days.push(getSwedishDayInfo(date));
         }
+        return days;
+    }
 
-        const isoDate = toIsoDate(date);
-        const namedDays = buildNamedDaysMap(year).get(isoDate) ?? [];
-        const dayOfWeek = date.getUTCDay();
-        const isSaturday = dayOfWeek === 6;
-        const isSunday = dayOfWeek === 0;
+    /** Previous named public holiday, strictly before input. */
+    function getPreviousHoliday(input) {
+        return toIsoDate(
+            findFollowing(normalizeInputDate(input), -1, (day) => day.isPublicHoliday)
+        );
+    }
+
+    /** Calendar days to the next named holiday, excluding today. */
+    function getDaysUntilNextHoliday(input) {
+        const date = normalizeInputDate(input);
+        return (findFollowing(date, 1, (day) => day.isPublicHoliday) - date) / DAY_MS;
+    }
+
+    /** Named holiday entries in [start,end), including collisions. */
+    function getHolidaysBetween(start, end) {
+        const [from, to] = orderedDates(normalizeInputDate(start), normalizeInputDate(end));
+        const first = toIsoDate(from),
+            last = toIsoDate(to);
+        const result = [];
+        for (let year = from.getUTCFullYear(); year <= to.getUTCFullYear(); year++) {
+            result.push(
+                ...getSwedishPublicHolidays(year).filter(
+                    (day) => day.date >= first && day.date < last
+                )
+            );
+        }
+        return result;
+    }
+
+    function orderedDates(from, to) {
+        if (from > to) {
+            throw new TypeError('Start date must not follow end date.');
+        }
+        return [from, to];
+    }
+
+    function monthBounds(year, month) {
+        validateYear(year);
+        if (!Number.isInteger(month) || month < 1 || month > 12) {
+            throw new TypeError('Month must be 1–12.');
+        }
+        return [createDate(year, month, 1), createDate(year, month + 1, 1)];
+    }
+
+    /** All dates in a calendar month (1–12), with full day information. */
+    function getSwedishMonth(year, month) {
+        const [from, to] = monthBounds(year, month);
+        return Array.from({ length: (to - from) / DAY_MS }, (_, i) =>
+            getSwedishDayInfo(addDays(from, i))
+        );
+    }
+
+    /** Monday to Sunday in an ISO week, clipped to supported dates. */
+    function getSwedishWeek(isoWeek, isoWeekYear) {
+        const first = isoWeekYear === 1582 ? 6 : 1;
+        const last = isoWeekYear === 9999 && isoWeek === 52 ? 5 : 7;
+        return Array.from({ length: last - first + 1 }, (_, i) =>
+            getSwedishDayInfoByIsoWeek(isoWeek, first + i, isoWeekYear)
+        );
+    }
+
+    /** Easter Sunday as YYYY-MM-DD. */
+    function getEasterSunday(year) {
+        validateYear(year);
+        return toIsoDate(computeEasterSunday(year));
+    }
+    /** Midsummer Day as YYYY-MM-DD. */
+    function getMidsummerDay(year) {
+        validateYear(year);
+        return toIsoDate(computeMidsummerDay(year));
+    }
+    /** All Saints' Day as YYYY-MM-DD. */
+    function getAllSaintsDay(year) {
+        validateYear(year);
+        return toIsoDate(computeAllSaintsDay(year));
+    }
+
+    const DAY_MS = 86400000;
+    const MIN_DATE = Date.UTC(1583, 0, 1);
+    const MAX_DATE = Date.UTC(9999, 11, 31);
+
+    // Check the built-in Date slot rather than the constructor of this window.
+    function instantTime(input) {
+        const time = Date.prototype.getTime.call(input);
+        if (!Number.isFinite(time)) {
+            throw new TypeError('Invalid Date object.');
+        }
+        return time;
+    }
+
+    function dateFormatter(timeZone) {
+        if (typeof timeZone !== 'string') {
+            throw new TypeError('Expected a time zone name.');
+        }
+        try {
+            return new Intl.DateTimeFormat('sv-SE', {
+                timeZone,
+                calendar: 'gregory',
+                numberingSystem: 'latn',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            });
+        } catch {
+            throw new TypeError('Unsupported time zone.');
+        }
+    }
+
+    function localDate(input, formatter) {
+        const time = instantTime(input);
+        if (time < MIN_DATE - DAY_MS || time > MAX_DATE + 2 * DAY_MS) {
+            throw new TypeError('Date outside supported range.');
+        }
+        const parts = Object.fromEntries(
+            formatter.formatToParts(time).map(({ type, value }) => [type, value])
+        );
+        return normalizeInputDate(parts.year + '-' + parts.month + '-' + parts.day);
+    }
+
+    function readOptions(options) {
+        const allowed = ['daysOff', 'workingDays', 'weekendDays', 'timeZone'];
+        if (
+            Object.prototype.toString.call(options) !== '[object Object]' ||
+            Object.keys(options).some((key) => !allowed.includes(key))
+        ) {
+            throw new TypeError('Expected calendar options.');
+        }
+        const { daysOff = [], workingDays = [], weekendDays = [6, 7], timeZone = 'UTC' } = options;
+        if (!Array.isArray(daysOff) || !Array.isArray(workingDays) || !Array.isArray(weekendDays)) {
+            throw new TypeError('Expected arrays for date exceptions and weekend days.');
+        }
+        const weekend = new Set(weekendDays);
+        for (const day of weekend) {
+            if (!Number.isInteger(day) || day < 1 || day > 7) {
+                throw new TypeError('Weekend days must be ISO weekdays.');
+            }
+        }
+        if (weekend.size === 7) {
+            throw new TypeError('At least one weekday must be available.');
+        }
+        const formatter = timeZone === 'UTC' ? null : dateFormatter(timeZone);
+        const parse = (input) =>
+            formatter && typeof input !== 'string'
+                ? localDate(input, formatter)
+                : normalizeInputDate(input);
+        const overrides = new Map();
+        for (const [inputs, working] of [
+            [daysOff, false],
+            [workingDays, true]
+        ]) {
+            for (const input of inputs) {
+                const date = parse(input);
+                const year = date.getUTCFullYear();
+                if (!overrides.has(year)) {
+                    overrides.set(year, new Map());
+                }
+                const entries = overrides.get(year);
+                if (working && entries.get(date.getTime()) === false) {
+                    throw new TypeError('Conflicting date exceptions.');
+                }
+                entries.set(date.getTime(), working);
+            }
+        }
+        return { weekend, parse, overrides };
+    }
+
+    /** Snapshot a reusable working schedule. Calendar holiday classifications stay unchanged. */
+    function createSwedishCalendar(options = {}) {
+        const { weekend, parse, overrides } = readOptions(options);
+        const years = new Map();
+        const regular = (date) => !weekend.has(getIsoDayOfWeek(date));
+        // Store only deviations from the repeating weekday pattern.
+        function changes(year) {
+            if (years.has(year)) {
+                return years.get(year);
+            }
+            const entries = new Map();
+            for (const [iso, days] of buildNamedDaysMap(year)) {
+                if (days.some(isDayOff)) {
+                    entries.set(Date.parse(iso), false);
+                }
+            }
+            for (const [time, working] of overrides.get(year) ?? []) {
+                entries.set(time, working);
+            }
+            cacheYear(years, year, entries);
+            return entries;
+        }
+        function works(date) {
+            return changes(date.getUTCFullYear()).get(date.getTime()) ?? regular(date);
+        }
+        function bridge(date) {
+            return (
+                date.getTime() > MIN_DATE &&
+                date.getTime() < MAX_DATE &&
+                works(date) &&
+                !works(addDays(date, -1)) &&
+                !works(addDays(date, 1))
+            );
+        }
+        // Both limits are midnight UTC. The upper limit is exclusive.
+        function count(from, to) {
+            let start = from;
+            let total = 0;
+            while (start < to) {
+                const year = start.getUTCFullYear();
+                const stop = Math.min(to.getTime(), Date.UTC(year + 1, 0, 1));
+                const days = (stop - start) / DAY_MS;
+                total += Math.floor(days / 7) * (7 - weekend.size);
+                for (let i = 0; i < days % 7; i++) {
+                    if (regular(addDays(start, i))) {
+                        total++;
+                    }
+                }
+                for (const [time, working] of changes(year)) {
+                    if (time >= start.getTime() && time < stop) {
+                        total += Number(working) - Number(regular(new Date(time)));
+                    }
+                }
+                start = new Date(stop);
+            }
+            return total;
+        }
+        function shift(input, amount) {
+            let date = parse(input);
+            if (
+                !Number.isSafeInteger(amount) ||
+                Math.abs(amount) > (MAX_DATE - MIN_DATE) / DAY_MS
+            ) {
+                throw new TypeError('Invalid business day offset.');
+            }
+            const step = Math.sign(amount);
+            let remaining = Math.abs(amount);
+            while (remaining > 0) {
+                date = checkedDate(addDays(date, step));
+                // Skip entire years on long searches, in either direction.
+                if (
+                    remaining > 31 &&
+                    ((step > 0 && date.getUTCDate() === 1 && date.getUTCMonth() === 0) ||
+                        (step < 0 && date.getUTCDate() === 31 && date.getUTCMonth() === 11))
+                ) {
+                    const year = date.getUTCFullYear();
+                    const size = count(createDate(year, 1, 1), createDate(year + 1, 1, 1));
+                    if (size < remaining) {
+                        remaining -= size;
+                        date = step > 0 ? createDate(year, 12, 31) : createDate(year, 1, 1);
+                        continue;
+                    }
+                }
+                if (works(date)) {
+                    remaining--;
+                }
+            }
+            return toIsoDate(date);
+        }
+        function list(from, to, predicate) {
+            const result = [];
+            for (let date = from; date < to; date = addDays(date, 1)) {
+                if (predicate(date)) {
+                    result.push(toIsoDate(date));
+                }
+            }
+            return result;
+        }
+        return Object.freeze({
+            isSwedishBusinessDay: (input) => works(parse(input)),
+            getNextBusinessDay: (input) => shift(input, 1),
+            getPreviousBusinessDay: (input) => shift(input, -1),
+            addBusinessDays: shift,
+            countBusinessDays(start, end) {
+                const a = parse(start),
+                    b = parse(end);
+                return a > b ? -count(b, a) || 0 : count(a, b);
+            },
+            getBusinessDays(start, end) {
+                const [a, b] = orderedDates(parse(start), parse(end));
+                return list(a, b, works);
+            },
+            getBusinessDaysInMonth(year, month) {
+                return count(...monthBounds(year, month));
+            },
+            getLastBusinessDayOfMonth(year, month) {
+                const [from, to] = monthBounds(year, month);
+                for (let date = addDays(to, -1); date >= from; date = addDays(date, -1)) {
+                    if (works(date)) {
+                        return toIsoDate(date);
+                    }
+                }
+                return null;
+            },
+            isSwedishBridgeDay: (input) => bridge(parse(input)),
+            getSwedishBridgeDays(year) {
+                validateYear(year);
+                return list(createDate(year, 1, 1), createDate(year + 1, 1, 1), bridge);
+            }
+        });
+    }
+
+    const defaultSchedule = createSwedishCalendar();
+    function schedule(options) {
+        return options === undefined ? defaultSchedule : createSwedishCalendar(options);
+    }
+
+    /** Check whether the date is a working day. */
+    function isSwedishBusinessDay(input, options) {
+        return schedule(options).isSwedishBusinessDay(input);
+    }
+    /** First working date strictly after input. */
+    function getNextBusinessDay(input, options) {
+        return schedule(options).getNextBusinessDay(input);
+    }
+    /** Last working date strictly before input. */
+    function getPreviousBusinessDay(input, options) {
+        return schedule(options).getPreviousBusinessDay(input);
+    }
+    /** Shift by a signed number of working days. Zero preserves input. */
+    function addBusinessDays(input, amount, options) {
+        return schedule(options).addBusinessDays(input, amount);
+    }
+    /** Signed count including the earlier date and excluding the later date. */
+    function countBusinessDays(start, end, options) {
+        return schedule(options).countBusinessDays(start, end);
+    }
+    /** List single working days between days off. */
+    function getSwedishBridgeDays(year, options) {
+        return schedule(options).getSwedishBridgeDays(year);
+    }
+    /** List working dates from start inclusive to end exclusive. */
+    function getBusinessDays(start, end, options) {
+        return schedule(options).getBusinessDays(start, end);
+    }
+    /** Count working days in a month (1–12). */
+    function getBusinessDaysInMonth(year, month, options) {
+        return schedule(options).getBusinessDaysInMonth(year, month);
+    }
+    /** Last working date in the month, or null if none. */
+    function getLastBusinessDayOfMonth(year, month, options) {
+        return schedule(options).getLastBusinessDayOfMonth(year, month);
+    }
+    /** Check whether one working day falls between two days off. */
+    function isSwedishBridgeDay(input, options) {
+        return schedule(options).isSwedishBridgeDay(input);
+    }
+
+    function cacheYear(cache, year, value) {
+        if (cache.size >= MAX_CACHED_YEARS) {
+            cache.delete(cache.keys().next().value);
+        }
+        cache.set(year, value);
+    }
+
+    function isDayOff(day) {
+        return day.kind === 'public_holiday' || EXTRA_WORK_FREE_EVES.has(day.key);
+    }
+
+    function checkedDate(date) {
+        validateYear(date.getUTCFullYear());
+        return date;
+    }
+
+    function findFollowing(date, step, predicate) {
+        do {
+            date = checkedDate(addDays(date, step));
+        } while (!predicate(classify(date)));
+        return date;
+    }
+
+    function classify(date, isoDate = toIsoDate(date)) {
+        const namedDays = buildNamedDaysMap(date.getUTCFullYear()).get(isoDate) ?? [];
+        const isSaturday = date.getUTCDay() === 6;
+        const isSunday = date.getUTCDay() === 0;
         const isPublicHoliday = namedDays.some((day) => day.kind === 'public_holiday');
         const isRedDay = isSunday || isPublicHoliday;
-        return computeWorkFree(namedDays, isSaturday, isRedDay);
-    }
-
-    function computeWorkFree(namedDays, isSaturday, isRedDay) {
-        return isRedDay || isSaturday || namedDays.some((day) => EXTRA_WORK_FREE_EVES.has(day.key));
+        const isWorkFreeDay = isSunday || isSaturday || namedDays.some(isDayOff);
+        const isEve = namedDays.some((day) => day.kind === 'eve');
+        return {
+            isoDate,
+            namedDays,
+            isSaturday,
+            isSunday,
+            isPublicHoliday,
+            isRedDay,
+            isWorkFreeDay,
+            isEve
+        };
     }
 
     function collectMatchingDates(year, predicate) {
         validateYear(year);
         const dates = [];
-        let date = createDate(year, 1, 1);
-        while (date.getUTCFullYear() === year) {
-            if (predicate(date)) {
-                dates.push(toIsoDate(date));
+        for (
+            let date = createDate(year, 1, 1);
+            date.getUTCFullYear() === year;
+            date = addDays(date, 1)
+        ) {
+            const day = classify(date);
+            if (predicate(day, date)) {
+                dates.push(day.isoDate);
             }
-            date = addDays(date, 1);
         }
         return dates;
     }
@@ -320,9 +734,9 @@
             return cached;
         }
 
-        const easter = getEasterSunday(year);
-        const midsummer = getMidsummerDay(year);
-        const allSaints = getAllSaintsDay(year);
+        const easter = computeEasterSunday(year);
+        const midsummer = computeMidsummerDay(year);
+        const allSaints = computeAllSaintsDay(year);
 
         const days = [
             namedDay('new_years_day', 'Nyårsdagen', createDate(year, 1, 1), 'public_holiday'),
@@ -378,7 +792,7 @@
                 map.set(day.date, [day]);
             }
         }
-        NAMED_DAY_CACHE.set(year, map);
+        cacheYear(NAMED_DAY_CACHE, year, map);
         return map;
     }
 
@@ -387,7 +801,7 @@
     }
 
     // Meeus/Jones/Butcher — Gregorian Easter algorithm
-    function getEasterSunday(year) {
+    function computeEasterSunday(year) {
         const a = year % 19;
         const b = Math.floor(year / 100);
         const c = year % 100;
@@ -407,7 +821,7 @@
     }
 
     // Midsummer Day: the Saturday between June 20 and June 26
-    function getMidsummerDay(year) {
+    function computeMidsummerDay(year) {
         for (let day = 20; day <= 26; day += 1) {
             const date = createDate(year, 6, day);
             if (date.getUTCDay() === 6) {
@@ -418,7 +832,7 @@
     }
 
     // All Saints' Day: the Saturday between October 31 and November 6
-    function getAllSaintsDay(year) {
+    function computeAllSaintsDay(year) {
         for (let offset = 0; offset <= 6; offset += 1) {
             const date = addDays(createDate(year, 10, 31), offset);
             if (date.getUTCDay() === 6) {
@@ -467,34 +881,33 @@
     }
 
     function normalizeInputDate(input) {
-        if (input instanceof Date) {
-            if (Number.isNaN(input.getTime())) {
-                throw new TypeError('Invalid Date object.');
-            }
-            return createDate(input.getUTCFullYear(), input.getUTCMonth() + 1, input.getUTCDate());
+        if (typeof input !== 'string') {
+            const instant = new Date(instantTime(input));
+            validateYear(instant.getUTCFullYear());
+            return createDate(
+                instant.getUTCFullYear(),
+                instant.getUTCMonth() + 1,
+                instant.getUTCDate()
+            );
         }
-
-        if (typeof input === 'string') {
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(input)) {
-                throw new TypeError('Date string must use the format YYYY-MM-DD.');
-            }
-            const [yearString, monthString, dayString] = input.split('-');
-            const year = Number.parseInt(yearString, 10);
-            const month = Number.parseInt(monthString, 10);
-            const day = Number.parseInt(dayString, 10);
-            const date = createDate(year, month, day);
-
-            if (
-                date.getUTCFullYear() !== year ||
-                date.getUTCMonth() + 1 !== month ||
-                date.getUTCDate() !== day
-            ) {
-                throw new TypeError('Invalid calendar date.');
-            }
-            return date;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(input)) {
+            throw new TypeError('Date string must use the format YYYY-MM-DD.');
         }
+        const [yearString, monthString, dayString] = input.split('-');
+        const year = Number.parseInt(yearString, 10);
+        validateYear(year);
+        const month = Number.parseInt(monthString, 10);
+        const day = Number.parseInt(dayString, 10);
+        const date = createDate(year, month, day);
 
-        throw new TypeError('Input must be a Date object or an ISO date string.');
+        if (
+            date.getUTCFullYear() !== year ||
+            date.getUTCMonth() + 1 !== month ||
+            date.getUTCDate() !== day
+        ) {
+            throw new TypeError('Invalid calendar date.');
+        }
+        return date;
     }
 
     function validateYear(year) {
@@ -506,6 +919,30 @@
     // -- Export ---------------------------------------------------------------
 
     return {
+        createSwedishCalendar,
+        getPreviousHoliday,
+        getDaysUntilNextHoliday,
+        getHolidaysBetween,
+        getSwedishMonth,
+        getSwedishWeek,
+        getEasterSunday,
+        getMidsummerDay,
+        getAllSaintsDay,
+        getBusinessDays,
+        getBusinessDaysInMonth,
+        getLastBusinessDayOfMonth,
+        isSwedishBridgeDay,
+        getStockholmDate,
+        isSwedishBusinessDay,
+        getNextBusinessDay,
+        getPreviousBusinessDay,
+        addBusinessDays,
+        countBusinessDays,
+        getNextHoliday,
+        getSwedishBridgeDays,
+        getSwedishCalendar,
+        getSwedishPublicHolidays,
+        getSwedishHolidayEves,
         getSwedishDayInfo,
         getSwedishDayInfoByIsoWeek,
         getIsoDateFromWeek,

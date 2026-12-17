@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 1.2.0 - 2026-12-17
+
+### Added
+
+- Business day arithmetic, bridge days and reusable schedules with custom weekends, date exceptions and time zones.
+- Annual, monthly and weekly calendars, holiday lists, date ranges and Stockholm date conversion.
+- TypeScript declarations, Swedish documentation and automated checks for browsers, API compatibility, performance, package size and ISO weeks.
+
+### Changed
+
+- Share day classification, limit cached years and skip complete weeks and years in business day calculations.
+
+### Fixed
+
+- Validate Date years before UTC normalization and accept dates from other windows.
+- Enforce calendar bounds for ISO week conversions and support CRLF in the ESM generator.
+
 ## 1.1.1 - 2026-10-08
 
 ### Fixed
