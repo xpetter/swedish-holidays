@@ -16,11 +16,10 @@ const SwedishCalendar = (function () {
         observance: 2
     };
 
-    // Per-year cache to avoid rebuilding the named-day map on every lookup.
     const MAX_CACHED_YEARS = 32;
     const NAMED_DAY_CACHE = new Map();
 
-    // -- Public API -----------------------------------------------------------
+    // Public API
 
     /** Describe a YYYY-MM-DD string or the UTC date of an instant. */
     function getSwedishDayInfo(input) {
@@ -773,8 +772,6 @@ const SwedishCalendar = (function () {
         return day === 0 ? 7 : day;
     }
 
-    // Returns Swedish weekday names — intentionally Swedish because the
-    // library targets Swedish users and domain vocabulary.
     function getSwedishWeekdayName(dayOfWeek) {
         const names = ['Söndag', 'Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lördag'];
         return names[dayOfWeek] ?? '';
@@ -790,7 +787,6 @@ const SwedishCalendar = (function () {
         return new Date(Date.UTC(year, month - 1, day));
     }
 
-    // ISO 8601 date format — this is also the Swedish standard date format.
     function toIsoDate(date) {
         return date.toISOString().slice(0, 10);
     }
@@ -831,7 +827,7 @@ const SwedishCalendar = (function () {
         }
     }
 
-    // -- Export ---------------------------------------------------------------
+    // Exports
 
     return {
         createSwedishCalendar,

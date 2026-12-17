@@ -1,138 +1,23 @@
 /**
  * SwedishCalendar
- * ===============================================================================
- * Standalone JavaScript library for the Swedish calendar — public holidays,
- * red days, work-free days, and eves. Based on modern Swedish conventions.
  *
- * CLASSIFICATION
- * ---------------------------------------------------------------------------
- * The library distinguishes between four kinds of named days:
+ * Swedish public holidays, business days and ISO week utilities.
+ * Uses modern Swedish calendar conventions.
  *
- *   - Public holiday (public_holiday)
- *       Named holidays according to Swedish law, e.g. Juldagen, Långfredagen.
+ * Supported years: 1583–9999.
+ * Documentation: https://github.com/xpetter/swedish-holidays
  *
- *   - Eve (eve)
- *       Eves that are not holidays themselves, e.g. Skärtorsdagen, Julafton,
- *       Valborgsmässoafton. Some eves are treated as work-free (see below).
- *
- *   - Observance (observance)
- *       Named days that are neither public holidays nor eves but still worth
- *       labeling. Currently: Annandag pingst (was a public holiday until
- *       2005, when it was replaced by Sveriges nationaldag).
- *
- * Two additional properties are exposed as booleans (not as "kind"):
- *
- *   - Red day (röd dag)
- *       All Sundays + all public holidays. Matches "röda dagar" in the
- *       Swedish almanac. Exposed via the isRedDay flag.
- *
- *   - Work-free day (arbetsfri dag)
- *       All red days + all Saturdays + four eves that are not public holidays
- *       but are still treated as time off: Påskafton, Midsommarafton,
- *       Julafton, Nyårsafton. Exposed via the isWorkFreeDay flag.
- *
- * API (all functions on the SwedishCalendar object)
- * ---------------------------------------------------------------------------
- *
- *   getSwedishDayInfo(input)
- *     Full information about a single day. Input: Date object or ISO string
- *     ("YYYY-MM-DD"). Returns an object with:
- *       date, year, month, day, isoWeekYear, isoWeek, isoDayOfWeek,
- *       dayOfWeek, dayNameSv, isSaturday, isSunday, isWeekend,
- *       isPublicHoliday, isRedDay, isWorkFreeDay, isEve, holidayName,
- *       holidayNames, holidayType ('public_holiday' | 'eve' | 'observance'
- *       | 'none'), nextDayIsWorkFree
- *     Swedish-language values: dayNameSv (e.g. "Måndag") and holidayName
- *     (e.g. "Julafton").
- *     Note: two named days can fall on the same date (e.g. in 2008,
- *     Kristi himmelsfärdsdag fell on Första maj). holidayNames lists all of
- *     them, ordered public_holiday > eve > observance; holidayName and
- *     holidayType reflect the first (highest-priority) one.
- *     Note: holidayType reflects only the kind of a named day. For Sundays
- *     that are not named, use isSunday / isRedDay instead.
- *     Note: nextDayIsWorkFree is purely forward-looking — it returns true
- *     whenever the following date is work-free, even if the current day is
- *     itself work-free (e.g. Julafton → true because Juldagen is work-free).
- *
- *   getSwedishDayInfoByIsoWeek(isoWeek, isoDayOfWeek, isoWeekYear)
- *     Same as above, but looked up by ISO week triplet.
- *     isoDayOfWeek: 1 = Monday, 7 = Sunday.
- *     Example: getSwedishDayInfoByIsoWeek(25, 5, 2026) → 2026-06-19 (Midsommarafton).
- *
- *   getIsoDateFromWeek(isoWeek, isoDayOfWeek, isoWeekYear)
- *     Returns an ISO date "YYYY-MM-DD" for a given ISO week triplet.
- *
- *   getDateFromIsoWeek(isoWeek, isoDayOfWeek, isoWeekYear)
- *     Same as getIsoDateFromWeek but returns a UTC Date object.
- *
- *   getIsoWeeksInYear(year)
- *     Returns the number of ISO weeks in the given year (52 or 53).
- *
- *   isSwedishPublicHoliday(input)
- *   isSwedishRedDay(input)
- *   isSwedishWorkFreeDay(input)
- *   isSwedishHolidayEve(input)
- *     Boolean shortcuts for getSwedishDayInfo.
- *
- *   getSwedishNamedDays(year)
- *     Sorted array of all named days for a year.
- *     Each entry: { key, nameSv, date, kind: 'public_holiday' | 'eve' | 'observance' }.
- *     The nameSv field holds the Swedish display name, e.g. "Julafton".
- *     Two entries can share the same date in years where named days collide.
- *
- *   getSwedishRedDays(year)
- *     Sorted array of ISO dates for every red day in the year.
- *
- *   getSwedishWorkFreeDays(year)
- *     Sorted array of ISO dates for every work-free day in the year.
- *
- * EXAMPLES
- * ---------------------------------------------------------------------------
- *
- *   // Browser (global)
- *   <script src="swedish-calendar.js"></script>
- *   <script>
- *     const info = SwedishCalendar.getSwedishDayInfo('2026-12-24');
- *     console.log(info.holidayName);    // "Julafton"
- *     console.log(info.isWorkFreeDay);  // true
- *     console.log(info.isRedDay);       // false  (Julafton is not a red day)
- *   </script>
- *
- *   // Node.js / CommonJS
- *   const SwedishCalendar = require('./swedish-calendar.js');
- *
- *   // Check whether today is a red day
- *   if (SwedishCalendar.isSwedishRedDay(new Date())) { ... }
- *
- *   // List all named days for 2026
- *   SwedishCalendar.getSwedishNamedDays(2026).forEach(day => {
- *     console.log(day.date, day.nameSv, day.kind);
- *   });
- *
- *   // Convert an ISO week triplet to a calendar date
- *   SwedishCalendar.getIsoDateFromWeek(44, 6, 2026);  // "2026-10-31"
- *
- * SUPPORTED INPUT FORMATS
- * ---------------------------------------------------------------------------
- * All functions that accept "input" take either a Date object or an ISO date
- * string in "YYYY-MM-DD" format (this is the Swedish standard date format).
- * Invalid input throws TypeError. Valid year range: 1583–9999 (Gregorian
- * calendar).
- *
- * ===============================================================================
+ * @license MIT
  */
 
 (function (root, factory) {
     'use strict';
 
     if (typeof exports === 'object' && typeof module !== 'undefined') {
-        // CommonJS / Node.js
         module.exports = factory();
     } else if (typeof define === 'function' && define.amd) {
-        // AMD
         define([], factory);
     } else {
-        // Browser global
         root.SwedishCalendar = factory();
     }
 })(typeof self !== 'undefined' ? self : this, function () {
@@ -152,11 +37,10 @@
         observance: 2
     };
 
-    // Per-year cache to avoid rebuilding the named-day map on every lookup.
     const MAX_CACHED_YEARS = 32;
     const NAMED_DAY_CACHE = new Map();
 
-    // -- Public API -----------------------------------------------------------
+    // Public API
 
     /** Describe a YYYY-MM-DD string or the UTC date of an instant. */
     function getSwedishDayInfo(input) {
@@ -909,8 +793,6 @@
         return day === 0 ? 7 : day;
     }
 
-    // Returns Swedish weekday names — intentionally Swedish because the
-    // library targets Swedish users and domain vocabulary.
     function getSwedishWeekdayName(dayOfWeek) {
         const names = ['Söndag', 'Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lördag'];
         return names[dayOfWeek] ?? '';
@@ -926,7 +808,6 @@
         return new Date(Date.UTC(year, month - 1, day));
     }
 
-    // ISO 8601 date format — this is also the Swedish standard date format.
     function toIsoDate(date) {
         return date.toISOString().slice(0, 10);
     }
@@ -967,7 +848,7 @@
         }
     }
 
-    // -- Export ---------------------------------------------------------------
+    // Exports
 
     return {
         createSwedishCalendar,
