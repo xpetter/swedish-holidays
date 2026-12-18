@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
@@ -102,6 +104,51 @@ test('both minified builds link to maps referencing the packaged sources', () =>
         assert.deepEqual(map.sources, ['../src/swedish-calendar.' + ext]);
         assert.equal(map.sourcesContent, undefined);
         assert.ok(readFileSync(new URL(map.sources[0], url), 'utf8').length > 0);
+    }
+});
+
+test('installed and copied entry points load in a type module application', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'swedish-calendar-module-'));
+    try {
+        const pkg = join(dir, 'node_modules', 'swedish-calendar');
+        mkdirSync(join(pkg, 'src'), { recursive: true });
+        mkdirSync(join(dir, 'src'));
+        writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
+        copyFileSync(new URL('../package.json', import.meta.url), join(pkg, 'package.json'));
+        for (const ext of ['js', 'mjs']) {
+            const src = new URL('../src/swedish-calendar.' + ext, import.meta.url);
+            copyFileSync(src, join(pkg, 'src', 'swedish-calendar.' + ext));
+            copyFileSync(
+                src,
+                join(dir, 'src', 'swedish-calendar.' + (ext === 'js' ? 'cjs' : 'mjs'))
+            );
+        }
+        writeFileSync(
+            join(dir, 'app.cjs'),
+            `
+            const assert = require('node:assert/strict');
+            const calendar = require('swedish-calendar');
+            const copied = require('./src/swedish-calendar.cjs');
+            assert.equal(calendar.getEasterSunday(2026), '2026-04-05');
+            assert.equal(copied.isSwedishRedDay('2026-12-25'), true);
+        `
+        );
+        writeFileSync(
+            join(dir, 'app.js'),
+            `
+            import './app.cjs';
+            import assert from 'node:assert/strict';
+            import calendar from 'swedish-calendar';
+            import copied, { isSwedishRedDay } from './src/swedish-calendar.mjs';
+            assert.equal(calendar.getEasterSunday(2026), '2026-04-05');
+            assert.equal(isSwedishRedDay('2026-12-25'), true);
+            assert.equal(copied.getSwedishDayInfo('2026-12-24').holidayName, 'Julafton');
+        `
+        );
+        const result = spawnSync(process.execPath, ['app.js'], { cwd: dir, encoding: 'utf8' });
+        assert.equal(result.status, 0, result.stderr || String(result.error));
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
     }
 });
 

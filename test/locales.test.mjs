@@ -232,6 +232,64 @@ test('custom regions are independent and prefer exact matches over a base pack',
     assert.equal(label('pt-PT'), 'Updated');
 });
 
+test('private-use tags coexist with regional packs and stay local to each calendar', () => {
+    const c = calendar.createSwedishCalendar({ locale: 'es-ES-x-team' });
+    const other = calendar.createSwedishCalendar({ locale: 'es-ES-x-team' });
+    c.registerLocale('es-ES', { holidays: { christmas_eve: 'Regional' } });
+    c.registerLocale('ES-es-X-TEAM', { holidays: { christmas_eve: 'Team' } });
+    other.registerLocale('es-ES', { holidays: { christmas_eve: 'Other' } });
+    assert.equal(c.getSwedishDayInfo(eve).holidayName, 'Team');
+    assert.equal(c.getSwedishDayInfo(eve, { locale: 'es-ES' }).holidayName, 'Regional');
+    assert.equal(c.getSwedishDayInfo(eve, { locale: 'es-ES-x-other' }).holidayName, 'Regional');
+    assert.equal(other.getSwedishDayInfo(eve).holidayName, 'Other');
+    const named = c.getSwedishHolidayEves(2026).find((day) => day.date === eve);
+    assert.equal(named.formatLocale, 'es-ES-x-team');
+    assert.equal(named.name, 'Team');
+    assert.equal(c.getSwedishDayInfo(eve, { locale: named.formatLocale }).holidayName, named.name);
+});
+
+test('Unicode numbering preferences survive formatting while dates remain Gregorian', () => {
+    for (const locale of ['en-US-u-nu-arab', 'en-US-u-ca-buddhist-nu-arab', 'en-US']) {
+        const day = calendar.getSwedishDayInfo(eve, { locale });
+        const expected = new Intl.DateTimeFormat(locale, {
+            timeZone: 'UTC',
+            calendar: 'gregory',
+            dateStyle: 'long'
+        });
+        assert.equal(day.dateLabel, expected.format(new Date(eve)));
+        assert.equal(day.formatLocale, new Intl.Locale(locale).toString());
+        assert.equal(day.date, eve);
+    }
+});
+
+test('redundant scripts preserve regional choices and distinct scripts select their own packs', () => {
+    const c = calendar.createSwedishCalendar();
+    const register = (tag, name) => c.registerLocale(tag, { holidays: { christmas_eve: name } });
+    const label = (locale) => c.getSwedishDayInfo(eve, { locale }).holidayName;
+    register('pt', 'Base');
+    register('pt-BR', 'Brasil');
+    assert.equal(label('pt-Latn-BR'), 'Brasil');
+    assert.equal(label('und-Latn-US'), 'Julafton');
+    register('pt-Latn-BR', 'Exact');
+    assert.equal(label('pt-Latn-BR'), 'Exact');
+    assert.equal(label('pt-BR'), 'Brasil');
+    assert.equal(
+        c.getSwedishDayInfo(eve, { locale: 'en-Latn-GB' }).dateLabel,
+        c.getSwedishDayInfo(eve, { locale: 'en-GB' }).dateLabel
+    );
+    register('zh', 'Base');
+    register('zh-Hant', 'Traditional');
+    register('zh-Hans', 'Simplified');
+    assert.equal(label('zh-Hant-TW'), 'Traditional');
+    assert.equal(label('zh-Hans-TW'), 'Simplified');
+    register('zh-TW', 'Taiwan regional');
+    assert.equal(label('zh-Hant-TW'), 'Taiwan regional');
+    assert.equal(label('zh-Hans-TW'), 'Simplified');
+    register('zh-Hant-TW', 'Taiwan');
+    assert.equal(label('zh-Hant-TW'), 'Taiwan');
+    assert.equal(label('zh-Hans-TW'), 'Simplified');
+});
+
 test('locale getters work on class instances without inheriting schedule overrides', () => {
     class Settings {
         name = 'Example';

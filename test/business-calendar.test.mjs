@@ -9,6 +9,36 @@ for (const [format, api] of [
     ['CommonJS', common],
     ['ESM', c]
 ]) {
+    for (const name of [
+        'isSwedishBusinessDay',
+        'getNextBusinessDay',
+        'getPreviousBusinessDay',
+        'getSwedishBridgeDays',
+        'isSwedishBridgeDay'
+    ]) {
+        test(format + ' ' + name + ' distinguishes callback indices from schedules', () => {
+            const query = api[name];
+            const inputs =
+                name === 'getSwedishBridgeDays'
+                    ? [2026, 2027]
+                    : ['2026-05-14', '2026-05-15', '2026-05-16', '2026-05-18'];
+            const expected = inputs.map((value) => query(value));
+            const options = { daysOff: ['2026-05-15'] };
+            const scheduled = inputs.map((value) => query(value, options));
+            assert.notDeepEqual(scheduled, expected);
+            assert.deepEqual(scheduled, inputs.map(api.createSwedishCalendar(options)[name]));
+            for (const invalid of [-1, 0.5, Number.MAX_SAFE_INTEGER + 1, { weekends: [6, 7] }]) {
+                assert.throws(() => query(inputs[0], invalid), TypeError);
+            }
+            assert.deepEqual(Array.from(new Set(inputs), query), expected);
+            assert.deepEqual(inputs.map(query), expected);
+            assert.deepEqual(
+                inputs.filter(query),
+                inputs.filter((_, i) => expected[i])
+            );
+        });
+    }
+
     test(format + ' handles foreign dates and rejects invalid settings', () => {
         const foreign = runInNewContext("new Date('2026-12-24T23:00Z')");
         assert.equal(api.getStockholmDate(foreign), '2026-12-25');

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 1.3.3 - 2026-12-18
+
+### Fixed
+
+- Keep private language packs separate from their regional counterparts and preserve Unicode formatting preferences in `formatLocale`.
+- Support direct use of single-input business and bridge day queries with `map`, `filter` and `Array.from`.
+- Correct the TypeScript default export for ES modules and reject invalid translations in typed unions and explicit `undefined` values.
+
+### Performance
+
+- Filter holiday intervals before building and translating results, preserving date order and multiple holidays on one date.
+
+### Documentation
+
+- Explain package imports and copied `.cjs` and `.mjs` files in projects that use both CommonJS and ES modules.
+
 ## 1.3.2 - 2026-12-18
 
 ### Migration

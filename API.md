@@ -24,11 +24,14 @@ See the [guide](README.md) for date boundaries, schedule settings and examples.
 | `getIsoWeeksInYear(year: number): number`                                                                                                                 | Count ISO weeks in a year.                                                        |
 | `getLastBusinessDayOfMonth<T extends BusinessDayOptions = BusinessDayOptions>(year: number, month: number, options?: T): string \| null`                  | Last working date in the month, or null if none.                                  |
 | `getMidsummerDay(year: number): string`                                                                                                                   | Midsummer Day as YYYY-MM-DD.                                                      |
+| `getNextBusinessDay(input: DateInput): string`                                                                                                            | First working date strictly after input.                                          |
 | `getNextBusinessDay<T extends BusinessDayOptions = BusinessDayOptions>(input: DateInput, options?: T): string`                                            | First working date strictly after input.                                          |
 | `getNextHoliday(input: DateInput): string`                                                                                                                | Return the next named public holiday date, excluding the input date.              |
+| `getPreviousBusinessDay(input: DateInput): string`                                                                                                        | Last working date strictly before input.                                          |
 | `getPreviousBusinessDay<T extends BusinessDayOptions = BusinessDayOptions>(input: DateInput, options?: T): string`                                        | Last working date strictly before input.                                          |
 | `getPreviousHoliday(input: DateInput): string`                                                                                                            | Previous named public holiday, strictly before input.                             |
 | `getStockholmDate(instant: Date): string`                                                                                                                 | Convert an instant to its calendar date in Europe/Stockholm.                      |
+| `getSwedishBridgeDays(year: number): string[]`                                                                                                            | List single working days between days off.                                        |
 | `getSwedishBridgeDays<T extends BusinessDayOptions = BusinessDayOptions>(year: number, options?: T): string[]`                                            | List single working days between days off.                                        |
 | `getSwedishCalendar<O extends LocaleOptions \| undefined>(year: number, options: O): DayResult<O>[]`                                                      | Return full day information for every date in a year.                             |
 | `getSwedishCalendar(year: number): DayInfo[]`                                                                                                             | Return full day information for every date in a year.                             |
@@ -53,7 +56,9 @@ See the [guide](README.md) for date boundaries, schedule settings and examples.
 | `getSwedishWeek<O extends LocaleOptions \| undefined>(isoWeek: number, isoWeekYear: number, options: O): DayResult<O>[]`                                  | Monday to Sunday in an ISO week, clipped to supported dates.                      |
 | `getSwedishWeek(isoWeek: number, isoWeekYear: number, options?: LocaleOptions): DayInfo[]`                                                                | Monday to Sunday in an ISO week, clipped to supported dates.                      |
 | `getSwedishWorkFreeDays(year: number): string[]`                                                                                                          | List work-free dates in chronological order.                                      |
+| `isSwedishBridgeDay(input: DateInput): boolean`                                                                                                           | Check whether one working day falls between two days off.                         |
 | `isSwedishBridgeDay<T extends BusinessDayOptions = BusinessDayOptions>(input: DateInput, options?: T): boolean`                                           | Check whether one working day falls between two days off.                         |
+| `isSwedishBusinessDay(input: DateInput): boolean`                                                                                                         | Check whether the date is a working day.                                          |
 | `isSwedishBusinessDay<T extends BusinessDayOptions = BusinessDayOptions>(input: DateInput, options?: T): boolean`                                         | Check whether the date is a working day.                                          |
 | `isSwedishHolidayEve(input: DateInput): boolean`                                                                                                          | Check for a named eve.                                                            |
 | `isSwedishPublicHoliday(input: DateInput): boolean`                                                                                                       | Check for a named public holiday.                                                 |
@@ -230,7 +235,12 @@ export type EffectiveLocale<D, O> = D extends { locale: string } ? D : O;
 export interface BusinessCalendar<Defaults extends LocaleOptions = LocaleOptions> {
   registerLocale<T extends HolidayTranslations>(
     locale: string,
-    pack: { holidays: T & Record<Exclude<keyof T, HolidayKey>, never> }
+    pack: {
+      holidays: T & { [K in keyof T]: string } & Record<
+          Exclude<T extends unknown ? keyof T : never, HolidayKey>,
+          never
+        >;
+    }
   ): void;
   getSwedishDayInfo<O extends LocaleOptions | undefined>(
     input: DateInput,

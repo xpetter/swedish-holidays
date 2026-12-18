@@ -38,7 +38,21 @@ for (const name of process.argv.slice(2).length ? process.argv.slice(2) : Object
                 async (entry) => {
                     const module = await import(entry);
                     const instant = new window.frames[0].Date('2026-12-24T23:00:00Z');
+                    function customLabels(api) {
+                        const cal = api.createSwedishCalendar();
+                        cal.registerLocale('es-ES', { holidays: { christmas_day: 'Navidad' } });
+                        cal.registerLocale('es-ES-x-team', {
+                            holidays: { christmas_day: 'Fiesta' }
+                        });
+                        return ['es-ES', 'es-ES-x-team'].map(
+                            (locale) =>
+                                cal.getHolidaysBetween('2026-12-25', '2026-12-26', { locale })[0]
+                                    .name
+                        );
+                    }
                     return [window.SwedishCalendar, module.default, module].map((api) => [
+                        customLabels(api),
+                        ['2026-03-15', '2026-03-16'].filter(api.isSwedishBusinessDay),
                         api.getSwedishDayInfo('2026-12-24', { locale: 'en-GB' }).holidayName,
                         api.createSwedishCalendar({ locale: 'en' }).getSwedishDayInfo('2026-12-25')
                             .dayName,
@@ -62,6 +76,8 @@ for (const name of process.argv.slice(2).length ? process.argv.slice(2) : Object
             );
             for (const result of results) {
                 assert.deepEqual(result, [
+                    ['Navidad', 'Fiesta'],
+                    ['2026-03-16'],
                     'Christmas Eve',
                     'Friday',
                     [

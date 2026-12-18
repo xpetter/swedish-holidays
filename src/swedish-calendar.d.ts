@@ -179,7 +179,12 @@ export type EffectiveLocale<D, O> = D extends { locale: string } ? D : O;
 export interface BusinessCalendar<Defaults extends LocaleOptions = LocaleOptions> {
     registerLocale<T extends HolidayTranslations>(
         locale: string,
-        pack: { holidays: T & Record<Exclude<keyof T, HolidayKey>, never> }
+        pack: {
+            holidays: T & { [K in keyof T]: string } & Record<
+                    Exclude<T extends unknown ? keyof T : never, HolidayKey>,
+                    never
+                >;
+        }
     ): void;
     getSwedishDayInfo<O extends LocaleOptions | undefined>(
         input: DateInput,
@@ -265,16 +270,19 @@ export function createSwedishCalendar<T extends BusinessDayOptions | undefined>(
 ): BusinessCalendar<T extends undefined ? LocaleOptions : T & LocaleOptions>;
 export function createSwedishCalendar(options?: BusinessDayOptions): BusinessCalendar;
 /** Check whether the date is a working day. */
+export function isSwedishBusinessDay(input: DateInput): boolean;
 export function isSwedishBusinessDay<T extends BusinessDayOptions = BusinessDayOptions>(
     input: DateInput,
     options?: T
 ): boolean;
 /** First working date strictly after input. */
+export function getNextBusinessDay(input: DateInput): string;
 export function getNextBusinessDay<T extends BusinessDayOptions = BusinessDayOptions>(
     input: DateInput,
     options?: T
 ): string;
 /** Last working date strictly before input. */
+export function getPreviousBusinessDay(input: DateInput): string;
 export function getPreviousBusinessDay<T extends BusinessDayOptions = BusinessDayOptions>(
     input: DateInput,
     options?: T
@@ -292,6 +300,7 @@ export function countBusinessDays<T extends BusinessDayOptions = BusinessDayOpti
     options?: T
 ): number;
 /** List single working days between days off. */
+export function getSwedishBridgeDays(year: number): string[];
 export function getSwedishBridgeDays<T extends BusinessDayOptions = BusinessDayOptions>(
     year: number,
     options?: T
@@ -315,6 +324,7 @@ export function getLastBusinessDayOfMonth<T extends BusinessDayOptions = Busines
     options?: T
 ): string | null;
 /** Check whether one working day falls between two days off. */
+export function isSwedishBridgeDay(input: DateInput): boolean;
 export function isSwedishBridgeDay<T extends BusinessDayOptions = BusinessDayOptions>(
     input: DateInput,
     options?: T

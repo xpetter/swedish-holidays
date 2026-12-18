@@ -62,3 +62,23 @@ const grouped = measureRedDays(byYear.flat());
 const scattered = measureRedDays(byYear[0].flatMap((_, i) => byYear.map((year) => year[i])));
 console.log('Median milliseconds for 10,000 red-day queries', { grouped, scattered });
 assert.ok(scattered < grouped * 6, 'Scattered queries should not rebuild a calendar per date');
+
+// Compare short, localized queries with one independently filtered public list per year.
+const localized = createSwedishCalendar({ locale: 'en-GB' });
+const weeks = byYear.flatMap((queries, i) => {
+    const year = 2000 + i;
+    const annual = localized.getSwedishPublicHolidays(year);
+    return queries.flatMap(({ iso }) => {
+        const end = new Date(Date.parse(iso) + 7 * 86400000).toISOString().slice(0, 10);
+        if (!end.startsWith(String(year))) {
+            return [];
+        }
+        const entries = annual.filter((day) => day.date >= iso && day.date < end);
+        return [{ iso, end, entries }];
+    });
+});
+const weekly = measure(
+    () => weeks.map(({ iso, end }) => localized.getHolidaysBetween(iso, end)),
+    weeks.map(({ entries }) => entries)
+);
+console.log('Median milliseconds for', weeks.length, 'weekly holiday queries', weekly);

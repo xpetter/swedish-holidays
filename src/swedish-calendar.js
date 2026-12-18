@@ -255,19 +255,34 @@
         }
     }
 
+    // Drop a redundant script for Intl only when the region implies that script.
+    // Some runtimes otherwise format en-Latn-GB like en-US.
+    function compatibleRegion(tag) {
+        if (tag.script && tag.region) {
+            const region = tag.language + '-' + tag.region;
+            if (new Intl.Locale(region).maximize().script === tag.script) {
+                return region;
+            }
+        }
+    }
+
     const dateFormats = new Map();
     function formatsFor(locale) {
         let formats = dateFormats.get(locale);
         if (!formats) {
+            const tag = new Intl.Locale(locale);
+            const dateLocale = compatibleRegion(tag)
+                ? locale.replace('-' + tag.script + '-', '-')
+                : locale;
             const options = { timeZone: 'UTC', calendar: 'gregory' };
-            const month = new Intl.DateTimeFormat(locale, { ...options, month: 'long' });
-            const weekday = new Intl.DateTimeFormat(locale, { ...options, weekday: 'long' });
+            const month = new Intl.DateTimeFormat(dateLocale, { ...options, month: 'long' });
+            const weekday = new Intl.DateTimeFormat(dateLocale, { ...options, weekday: 'long' });
             const months = [];
             const weekdays = [];
             formats = {
                 month: (date) => (months[date.getUTCMonth()] ??= month.format(date)),
                 weekday: (date) => (weekdays[date.getUTCDay()] ??= weekday.format(date)),
-                longDate: new Intl.DateTimeFormat(locale, { ...options, dateStyle: 'long' })
+                longDate: new Intl.DateTimeFormat(dateLocale, { ...options, dateStyle: 'long' })
             };
             cacheEntry(dateFormats, locale, formats);
         }
@@ -305,7 +320,7 @@
             new DisplayLanguage(code, names)
         ])
     );
-    // Array.from and map both supply a zero-based index as the second argument.
+    // Array.from, map and filter pass a zero-based index as the second argument.
     function queryOptions(options) {
         return Number.isSafeInteger(options) && options >= 0 ? undefined : options;
     }
@@ -340,14 +355,23 @@
             return undefined;
         }
         const tag = parseLocale(locale);
-        const code = tag?.language === 'no' ? 'nb' : tag?.language;
-        const language = custom?.get(tag?.baseName) ?? custom?.get(code) ?? builtins.get(code);
+        if (!tag?.language) {
+            return builtins.get('sv');
+        }
+        const full = tag.toString();
+        const code = tag.language === 'no' ? 'nb' : tag.language;
+        let language = custom?.get(full) ?? custom?.get(tag.baseName);
+        if (!language && custom?.size && tag.script) {
+            const region = compatibleRegion(tag);
+            language = (region && custom.get(region)) ?? custom.get(code + '-' + tag.script);
+        }
+        language ??= custom?.get(code) ?? builtins.get(code);
         if (!language) {
             return builtins.get('sv');
         }
-        return tag.baseName === language.formatLocale
+        return full === language.formatLocale
             ? language
-            : new DisplayLanguage(code, language.holidays, tag.baseName);
+            : new DisplayLanguage(code, language.holidays, full);
     }
 
     function localeMethods(parse, defaultLocale) {
@@ -390,7 +414,8 @@
                     }
                     names[key] = name;
                 }
-                custom.set(tag.baseName, new DisplayLanguage(code, names, tag.baseName));
+                const full = tag.toString();
+                custom.set(full, new DisplayLanguage(code, names, full));
                 selected = display(undefined, custom, defaultLocale);
             },
             getSwedishDayInfo: (input, opts) =>
@@ -532,18 +557,30 @@
         return classify(normalizeInputDate(input)).isEve;
     }
 
+    function namedEntry(day, year, lang) {
+        const entry = { key: day.key, nameSv: day.nameSv, date: year + day.suffix, kind: day.kind };
+        if (lang) {
+            entry.name = lang.name(day);
+            entry.locale = lang.locale;
+            entry.formatLocale = lang.formatLocale;
+        }
+        return entry;
+    }
+
+    function listNamedDays(year, options, kind) {
+        const lang = display(queryOptions(options));
+        const result = [];
+        for (const day of namedDaysForYear(year).days) {
+            if (!kind || day.kind === kind) {
+                result.push(namedEntry(day, year, lang));
+            }
+        }
+        return result;
+    }
+
     /** List named days in date order, retaining collisions. */
     function getSwedishNamedDays(year, options) {
-        const lang = display(queryOptions(options));
-        return namedDaysForYear(year).days.map((day) => ({
-            key: day.key,
-            nameSv: day.nameSv,
-            date: year + day.suffix,
-            kind: day.kind,
-            ...(lang
-                ? { name: lang.name(day), locale: lang.locale, formatLocale: lang.formatLocale }
-                : {})
-        }));
+        return listNamedDays(year, options);
     }
 
     /** List red dates in chronological order. */
@@ -563,14 +600,12 @@
 
     /** Return one entry per named public holiday, including collisions. */
     function getSwedishPublicHolidays(year, options) {
-        return getSwedishNamedDays(year, queryOptions(options)).filter(
-            (day) => day.kind === 'public_holiday'
-        );
+        return listNamedDays(year, options, 'public_holiday');
     }
 
     /** Return all named eves in chronological order. */
     function getSwedishHolidayEves(year, options) {
-        return getSwedishNamedDays(year, queryOptions(options)).filter((day) => day.kind === 'eve');
+        return listNamedDays(year, options, 'eve');
     }
 
     /** Return the next named public holiday date, excluding the input date. */
@@ -608,15 +643,26 @@
     function getHolidaysBetween(start, end, options) {
         const lang = display(options);
         const [from, to] = orderedDates(normalizeInputDate(start), normalizeInputDate(end));
-        const first = toIsoDate(from),
-            last = toIsoDate(to);
+        if (from.getTime() === to.getTime()) {
+            return [];
+        }
+        const firstYear = from.getUTCFullYear(),
+            lastYear = to.getUTCFullYear();
+        const firstDay = monthDayKey(from),
+            lastDay = monthDayKey(to);
         const result = [];
-        for (let year = from.getUTCFullYear(); year <= to.getUTCFullYear(); year++) {
-            result.push(
-                ...getSwedishPublicHolidays(year, lang).filter(
-                    (day) => day.date >= first && day.date < last
-                )
-            );
+        for (let year = firstYear; year <= lastYear; year++) {
+            for (const day of namedDaysForYear(year).days) {
+                if (year === lastYear && day.monthDay >= lastDay) {
+                    break;
+                }
+                if (
+                    day.kind === 'public_holiday' &&
+                    (year !== firstYear || day.monthDay >= firstDay)
+                ) {
+                    result.push(namedEntry(day, year, lang));
+                }
+            }
         }
         return result;
     }
@@ -968,15 +1014,15 @@
 
     /** Check whether the date is a working day. */
     function isSwedishBusinessDay(input, options) {
-        return schedule(options).isSwedishBusinessDay(input);
+        return schedule(queryOptions(options)).isSwedishBusinessDay(input);
     }
     /** First working date strictly after input. */
     function getNextBusinessDay(input, options) {
-        return schedule(options).getNextBusinessDay(input);
+        return schedule(queryOptions(options)).getNextBusinessDay(input);
     }
     /** Last working date strictly before input. */
     function getPreviousBusinessDay(input, options) {
-        return schedule(options).getPreviousBusinessDay(input);
+        return schedule(queryOptions(options)).getPreviousBusinessDay(input);
     }
     /** Shift by a signed number of working days. Zero preserves input. */
     function addBusinessDays(input, amount, options) {
@@ -988,7 +1034,7 @@
     }
     /** List single working days between days off. */
     function getSwedishBridgeDays(year, options) {
-        return schedule(options).getSwedishBridgeDays(year);
+        return schedule(queryOptions(options)).getSwedishBridgeDays(year);
     }
     /** List working dates from start inclusive to end exclusive. */
     function getBusinessDays(start, end, options) {
@@ -1004,7 +1050,7 @@
     }
     /** Check whether one working day falls between two days off. */
     function isSwedishBridgeDay(input, options) {
-        return schedule(options).isSwedishBridgeDay(input);
+        return schedule(queryOptions(options)).isSwedishBridgeDay(input);
     }
 
     function cacheEntry(cache, key, value) {

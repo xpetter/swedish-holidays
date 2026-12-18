@@ -88,6 +88,10 @@ try {
             `
  import compact from 'swedish-calendar/dist/swedish-calendar.min.mjs';
  const dateFromCompact: string=compact.getEasterSunday(2026);
+ // @ts-expect-error the default export is the calendar object, not another module namespace
+ calendar.default.getEasterSunday(2026);
+ // @ts-expect-error the minified ESM build has the same default export
+ compact.default.getEasterSunday(2026);
  import english from 'swedish-calendar/locales/en';
  const englishName:string=english.holidays.christmas_eve;
  import type {HolidayKey, LocalePack} from 'swedish-calendar';
@@ -119,6 +123,17 @@ try {
  const typo = {holidays:{christmas_day:'Natal',christmas_evee:'Véspera de Natal'}};
  // @ts-expect-error a recognized translation does not excuse a misspelled key
  translated.registerLocale('pt',typo);
+ const undefinedName = {christmas_day:'Navidad',christmas_eve:undefined};
+ // @ts-expect-error every supplied translation must be a string, even without exactOptionalPropertyTypes
+ translated.registerLocale('es',{holidays:undefinedName});
+ declare const validChoices: {christmas_day:string} | {easter_sunday:string};
+ translated.registerLocale('es',{holidays:validChoices});
+ declare const invalidChoices: {christmas_day:string;christmas_evee:string} | {christmas_day:string;easter_sunday:string};
+ // @ts-expect-error a misspelling in one union branch must still be rejected
+ translated.registerLocale('es',{holidays:invalidChoices});
+ declare const overlapping: {christmas_day:string;christmas_evee:string} | {christmas_day:string};
+ // @ts-expect-error check all keys even when the valid branch is structurally compatible
+ translated.registerLocale('es',{holidays:overlapping});
  const holiday:string=translated.getSwedishNamedDays(2026,{locale:'fr'})[0]!.name;
  const mapped:string[]=['2026-12-24'].map(translated.getSwedishDayInfo).map(day=>day.dayName);
  const original:string[]=['2026-12-24'].map(calendar.getSwedishDayInfo).map(day=>day.dayNameSv);
@@ -156,6 +171,20 @@ try {
  const typed: BusinessDayOptions=schedule;
  calendar.isSwedishBusinessDay(date,typed);
  calendar.isSwedishBusinessDay(date,schedule);
+ const dates = ['2026-01-02','2026-05-15'];
+ const working:string[]=dates.filter(calendar.isSwedishBusinessDay);
+ const bridges:string[]=dates.filter(calendar.isSwedishBridgeDay);
+ const after:string[]=dates.map(calendar.getNextBusinessDay);
+ const before:string[]=Array.from(dates,calendar.getPreviousBusinessDay);
+ const annual:string[][]=Array.from([2026,2027],calendar.getSwedishBridgeDays);
+ const dayArgs:Parameters<typeof calendar.isSwedishBusinessDay>=[date];
+ const shiftArgs:Parameters<typeof calendar.getNextBusinessDay>=[date,typed];
+ const bridgeArgs:Parameters<typeof calendar.getSwedishBridgeDays>=[2026,typed];
+ calendar.isSwedishBusinessDay(...dayArgs);
+ calendar.getNextBusinessDay(...shiftArgs);
+ calendar.getSwedishBridgeDays(...bridgeArgs);
+ // @ts-expect-error callback indices are not public schedule options
+ calendar.isSwedishBridgeDay(date,0);
  // @ts-expect-error unknown keys alone are not valid settings
  calendar.createSwedishCalendar({weekends:[6,7]});
  // @ts-expect-error a numeric timestamp is not a date input
@@ -206,6 +235,13 @@ try {
         'runtime.mts'
     ]);
     for (const compiler of ['typescript5', 'typescript6', 'typescript']) {
+        compile(compiler, [
+            '--module',
+            'nodenext',
+            '--noEmit',
+            '--exactOptionalPropertyTypes',
+            'consumer.mts'
+        ]);
         compile(compiler, [
             '--module',
             'nodenext',

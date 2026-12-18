@@ -8,10 +8,10 @@ Beräkna svenska helgdagar, arbetsdagar och ISO-veckor i JavaScript. Biblioteket
 
 Från version 1.3.2 heter paketet `swedish-calendar`. Byt namn i importer och sökvägar till språkpaket om du uppgraderar. Det tidigare namnet på npm tillhör ett annat projekt.
 
-Hämta `swedish-calendar-1.3.2.tgz` från [GitHub-releasen](https://github.com/xpetter/swedish-calendar/releases/tag/v1.3.2) när den har publicerats. Du kan också bygga filen i en lokal kopia av projektet med `npm ci` följt av `npm pack`. Installera sedan filen i din applikation.
+Hämta `swedish-calendar-1.3.3.tgz` från [GitHub-releasen](https://github.com/xpetter/swedish-calendar/releases/tag/v1.3.3) när den har publicerats. Du kan också bygga filen i en lokal kopia av projektet med `npm ci` följt av `npm pack`. Installera sedan filen i din applikation.
 
 ```sh
-npm install ./swedish-calendar-1.3.2.tgz
+npm install ./swedish-calendar-1.3.3.tgz
 ```
 
 ```js
@@ -23,7 +23,13 @@ const dagar = kalender.countBusinessDays('2026-12-23', '2026-12-28');
 // 1
 ```
 
-I CommonJS används `const kalender = require('swedish-calendar')`. I webbläsaren kan du importera `./src/swedish-calendar.mjs` eller ladda `src/swedish-calendar.js` som ett vanligt skript och använda `SwedishCalendar`.
+I en CommonJS-fil som `app.cjs` använder du `const kalender = require('swedish-calendar')`. Node.js väljer rätt fil via paketets `exports`, även i projekt med `"type": "module"`. Du behöver inte byta namn på filer i det installerade paketet.
+
+### Kopiera enskilda filer
+
+- För **CommonJS** i ett projekt med `"type": "module"` behövs filändelsen `.cjs`. Node.js tolkar kopierade `.js`-filer som ES-moduler även om du anropar dem från en `.cjs`-fil. Spara en kopia av `src/swedish-calendar.js` som `src/swedish-calendar.cjs` och använd `const kalender = require('./src/swedish-calendar.cjs')`.
+- För **ES-moduler** kopierar du `src/swedish-calendar.mjs` och använder `import kalender from './src/swedish-calendar.mjs'` i Node.js eller webbläsaren.
+- Med **vanliga skripttaggar** laddar du `src/swedish-calendar.js` och använder `SwedishCalendar`.
 
 ## Minifierade filer
 
@@ -42,7 +48,7 @@ import { getEasterSunday } from './dist/swedish-calendar.min.mjs';
 console.log(getEasterSunday(2026)); // 2026-04-05
 ```
 
-När taggen finns på GitHub kan du hämta skriptet via `https://cdn.jsdelivr.net/gh/xpetter/swedish-calendar@v1.3.2/dist/swedish-calendar.min.js`. Byt till `.mjs` för ES-modulen. Filerna ingår även i npm-paketet. Kör `npm run build` för att generera dem lokalt och `npm run check:dist` för att kontrollera resultatet.
+När taggen finns på GitHub kan du hämta skriptet via `https://cdn.jsdelivr.net/gh/xpetter/swedish-calendar@v1.3.3/dist/swedish-calendar.min.js`. Byt till `.mjs` för ES-modulen. Filerna ingår även i npm-paketet. Kör `npm run build` för att generera dem lokalt och `npm run check:dist` för att kontrollera resultatet.
 
 ## Språk
 
@@ -67,13 +73,25 @@ Språkvalet påverkar bara visningen. `timeZone` styr vilket datum ett klockslag
 - Dagar får `locale`, `dayName`, `monthName` och `dateLabel`. `holidayName` och `holidayNames` följer valt språk. De svenska namnen finns i `dayNameSv`, `holidayNameSv` och `holidayNamesSv`.
 - Använd `holidayKey` eller `holidayKeys` för att identifiera högtider oavsett språk. Listor över namngivna dagar får `name` och `locale` och behåller `key` och `nameSv`.
 
-Du kan använda `Array.from(dates, getSwedishDayInfo)` och `dates.map(getSwedishDayInfo)`. Funktioner som tar ett datum eller år följt av språkval ignorerar ett icke-negativt säkert heltal som andra argument eftersom JavaScript skickar indexet där. För att välja språk kan du skriva `dates.map(date => getSwedishDayInfo(date, { locale: 'en' }))`.
+För dagar och listposter med språkval anger `locale` grundspråket. `formatLocale` innehåller hela den normaliserade språktaggen, inklusive Unicode-tillägg och privata suffix. Skicka `{ locale: day.formatLocale }` till samma kalender för att återanvända ett språkpaket eller datumformat. Med `en-US-u-nu-arab` kan du till exempel visa datum med arabiska siffror. Kalendern är alltid gregoriansk. Vid okänt språk blir båda fälten `sv`.
 
-För dagar och listposter med språkval anger `locale` grundspråket och `formatLocale` den använda språktaggen, exempelvis `pt-BR`. Skicka `{ locale: day.formatLocale }` till samma kalender för att återanvända ett regionalt språkpaket eller datumformat. Vid okänt språk blir båda fälten `sv`.
-
-Egna språk gäller bara den aktuella kalendern och måste stödjas av `Intl`. Ange minst en översättning. Ett regionalt paket som `pt-BR` har företräde framför `pt`. Om inget regionalt paket matchar söker kalendern efter grundspråket. Saknade översättningar visas på svenska. De inbyggda språken kan inte skrivas över. Se alla 23 nycklar i [det svenska språkpaketet](src/locales/sv.mjs). Varje språkpaket kan importeras som en egen ES-modul, exempelvis `swedish-calendar/locales/nb`.
+Egna språk gäller bara den aktuella kalendern och måste stödjas av `Intl`. Ange minst en översättning. Du kan registrera både `es-ES-x-team` och `es-ES`. Kalendern söker först efter hela språktaggen, sedan utan tillägg och privata suffix. Om du anger ett skriftsystem prövar kalendern regionen när dess vanliga skriftsystem stämmer (till exempel `pt-Latn-BR` och `pt-BR`), sedan språket med skriftsystemet (till exempel `zh-Hant`). Sist söker den efter grundspråket. Översättningar som saknas i det valda paketet visas på svenska. De inbyggda språken kan inte skrivas över. Se alla 23 nycklar i [det svenska språkpaketet](src/locales/sv.mjs). Varje språkpaket kan importeras som en egen ES-modul, exempelvis `swedish-calendar/locales/nb`.
 
 I CommonJS kan du läsa in ett språkpaket med `const { default: de } = await import('swedish-calendar/locales/de')` i en asynkron funktion. TypeScript-typen `HolidayKey` innehåller alla 23 nycklar. `BuiltInLocalePack` har en fullständig ordlista och `LocalePack` tillåter egna delvisa översättningar. Typen `HolidayTranslations` kräver minst en giltig nyckel. Använd `satisfies HolidayTranslations` för att fånga stavfel direkt när du definierar en ordlista separat.
+
+## Listmetoder
+
+Funktioner som tar ett datum eller år och valfria inställningar för språk eller arbetsschema kan användas direkt med `map`, `filter` och `Array.from`. De ignorerar ett icke-negativt säkert heltal som andra argument eftersom JavaScript skickar indexet där.
+
+```js
+import { getNextBusinessDay, isSwedishBusinessDay } from 'swedish-calendar';
+
+const datum = ['2026-03-15', '2026-03-16'];
+datum.filter(isSwedishBusinessDay); // ['2026-03-16']
+datum.map(getNextBusinessDay); // ['2026-03-16', '2026-03-17']
+```
+
+För egna inställningar kan du använda en kalenderinstans eller skriva exempelvis `datum.map(d => kalender.getSwedishDayInfo(d, { locale: 'en' }))`.
 
 ## Datum och tid
 
