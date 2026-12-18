@@ -1,6 +1,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { minify } from 'terser';
+import calendar from '../src/swedish-calendar.js';
+
+const publicNames = new RegExp('^(' + Object.keys(calendar).join('|') + ')$');
 
 const root = new URL('../', import.meta.url);
 const { name, version, license } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
@@ -29,9 +32,9 @@ for (const ext of ['js', 'mjs']) {
         { [source]: input },
         {
             module: ext === 'mjs',
-            keep_fnames: true,
+            keep_fnames: publicNames,
             format: { comments: false, preamble: banner },
-            sourceMap: { filename, url: filename + '.map', includeSources: true }
+            sourceMap: { filename, url: filename + '.map' }
         }
     );
     const output = code + '\n';

@@ -26,12 +26,50 @@ test('external workflow actions use immutable commit SHAs', () => {
     }
 });
 
-test('CI uses read-only permissions and does not persist checkout credentials', () => {
-    const workflow = readFileSync(new URL('ci.yml', workflowDirectory), 'utf8');
+function workflow(name) {
+    return readFileSync(new URL(name + '.yml', workflowDirectory), 'utf8').replaceAll('\r\n', '\n');
+}
 
-    assert.match(workflow, /^permissions:\r?\n {2}contents: read$/m);
+test('CI and release packaging run read-only without saved checkout credentials', () => {
+    for (const name of ['ci', 'package']) {
+        const source = workflow(name);
+        assert.match(source, /^permissions:\n {2}contents: read$/m);
+        assert.doesNotMatch(source, /: write\b|write-all/);
+        const checkouts = source.match(/- uses: actions\/checkout@/g);
+        const safe = source.match(
+            /- uses: actions\/checkout@[^\n]*\n +with:\n +persist-credentials: false/g
+        );
+        assert.ok(checkouts?.length);
+        assert.equal(safe?.length, checkouts.length);
+    }
+});
+
+test('both release paths stage the same verified tarball and browser builds', () => {
+    for (const name of ['ci', 'release-assets']) {
+        assert.match(workflow(name), /uses: \.\/\.github\/workflows\/package\.yml/);
+    }
+    const pack = workflow('package');
+    assert.match(pack, /test "\$GITHUB_REF" = "refs\/tags\/v\$\(jq -r \.version package\.json\)"/);
+    assert.match(pack, /PACK_DESTINATION: .*release-assets/);
     assert.match(
-        workflow,
-        /- uses: actions\/checkout@[a-fA-F0-9]{40}[^\n]*\r?\n\s+with:\r?\n\s+persist-credentials: false/m
+        pack,
+        /npm run check:dist[\s\S]*npm run check:package[\s\S]*test -s .*\.tgz"[\s\S]*actions\/upload-artifact@/
     );
+    assert.match(
+        pack,
+        /for asset in "\$PACK_DESTINATION"\/swedish-calendar\.min\.\{js,mjs\}\{,\.map\}/
+    );
+    assert.match(pack, /test -s "\$asset"/);
+    assert.doesNotMatch(pack, /npm (pack|publish)\b/);
+});
+
+test('only the isolated upload job can write release assets', () => {
+    const [prepare, attach] = workflow('release-assets').split('\n  attach:');
+    assert.match(prepare, /types: \[published\]/);
+    assert.doesNotMatch(prepare, /: write\b|write-all/);
+    assert.match(attach, /needs: package/);
+    assert.match(attach, /contents: write/);
+    assert.match(attach, /actions\/download-artifact@/);
+    assert.doesNotMatch(attach, /actions\/checkout|\b(npm|npx|node)\b/);
+    assert.match(attach, /gh release upload "\$TAG".*\.tgz".*\.min\.\{js,mjs\}\{,\.map\}/);
 });

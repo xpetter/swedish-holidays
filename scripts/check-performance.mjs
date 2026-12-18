@@ -1,21 +1,64 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
-import { createSwedishCalendar } from 'swedish-holidays';
+import {
+    createSwedishCalendar,
+    getNextHoliday,
+    isSwedishPublicHoliday,
+    isSwedishRedDay
+} from 'swedish-calendar';
 
 // A relative budget avoids relying on the clock speed of the runner.
 const calendar = createSwedishCalendar();
 const range = ['2000-01-01', '2020-01-01'];
-const expected = calendar.getBusinessDays(...range).length;
-function measure(operation) {
+function measure(operation, expected) {
     const samples = [];
     for (let i = 0; i < 5; i++) {
         const start = performance.now();
-        assert.equal(operation(), expected);
+        const result = operation();
         samples.push(performance.now() - start);
+        assert.deepEqual(result, expected);
     }
     return samples.sort((a, b) => a - b)[2];
 }
-const list = measure(() => calendar.getBusinessDays(...range).length);
-const count = measure(() => calendar.countBusinessDays(...range));
+const expected = calendar.getBusinessDays(...range).length;
+const list = measure(() => calendar.getBusinessDays(...range).length, expected);
+const count = measure(() => calendar.countBusinessDays(...range), expected);
 console.log('Median milliseconds for 20 years', { list, count });
 assert.ok(count < list / 2, 'Counting should take less than half the time of enumerating dates');
+
+function scanNextHoliday(iso) {
+    const date = new Date(iso);
+    do {
+        date.setUTCDate(date.getUTCDate() + 1);
+    } while (!isSwedishPublicHoliday(date));
+    return date.toISOString().slice(0, 10);
+}
+
+const dates = calendar.getSwedishCalendar(2026).map((day) => day.date);
+const holidays = dates.map(scanNextHoliday);
+const scan = measure(() => dates.map(scanNextHoliday), holidays);
+const search = measure(() => dates.map(getNextHoliday), holidays);
+console.log('Median milliseconds for 365 next-holiday queries', { scan, search });
+assert.ok(search < scan / 2, 'Holiday search should take less than half the time of scanning days');
+
+// The same 10,000 dates, grouped by year or cycling through more years than the cache holds.
+const byYear = Array.from({ length: 100 }, (_, index) => {
+    const year = 2000 + index;
+    const publicDays = new Set(calendar.getSwedishPublicHolidays(year).map((day) => day.date));
+    return Array.from({ length: 100 }, (_day, sample) => {
+        const date = new Date(Date.UTC(year, 0, 1 + Math.floor((sample * 365) / 100)));
+        const iso = date.toISOString().slice(0, 10);
+        return { iso, red: date.getUTCDay() === 0 || publicDays.has(iso) };
+    });
+});
+function measureRedDays(queries) {
+    const inputs = queries.map((query) => query.iso);
+    return measure(
+        () => inputs.map(isSwedishRedDay),
+        queries.map((query) => query.red)
+    );
+}
+const grouped = measureRedDays(byYear.flat());
+const scattered = measureRedDays(byYear[0].flatMap((_, i) => byYear.map((year) => year[i])));
+console.log('Median milliseconds for 10,000 red-day queries', { grouped, scattered });
+assert.ok(scattered < grouped * 6, 'Scattered queries should not rebuild a calendar per date');

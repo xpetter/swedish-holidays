@@ -1,3 +1,3 @@
-import calendar from './swedish-calendar.js';
+import * as calendar from './swedish-calendar.js';
 export * from './swedish-calendar.js';
 export default calendar;

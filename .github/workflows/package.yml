@@ -1,0 +1,38 @@
+name: Verify release package
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Verify the tag and stage the tested package and browser builds
+        env:
+          PACK_DESTINATION: ${{ runner.temp }}/release-assets
+        run: |
+          test "$GITHUB_REF" = "refs/tags/v$(jq -r .version package.json)"
+          npm install --global "$(node -p 'require("./package.json").packageManager')"
+          npm ci --ignore-scripts
+          npm run check:dist
+          npm run check:docs
+          npm test
+          npm run check:package
+          test -s "$PACK_DESTINATION/swedish-calendar-${GITHUB_REF_NAME#v}.tgz"
+          for asset in "$PACK_DESTINATION"/swedish-calendar.min.{js,mjs}{,.map}; do
+            test -s "$asset"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: swedish-calendar
+          path: ${{ runner.temp }}/release-assets/
+          if-no-files-found: error

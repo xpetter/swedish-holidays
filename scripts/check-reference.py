@@ -4,7 +4,7 @@ from pathlib import Path
 from subprocess import check_output
 
 source = """
-const calendar = require('swedish-holidays');
+const calendar = require('swedish-calendar');
 for (let year = 2000; year < 2400; year++) {
     for (const day of calendar.getSwedishCalendar(year)) {
         console.log(day.date, day.isoWeekYear, day.isoWeek, day.isoDayOfWeek);

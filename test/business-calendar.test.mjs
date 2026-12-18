@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
-import c from 'swedish-holidays';
+import c from 'swedish-calendar';
 import { createRequire } from 'node:module';
-const common = createRequire(import.meta.url)('swedish-holidays');
+const common = createRequire(import.meta.url)('swedish-calendar');
 
 for (const [format, api] of [
     ['CommonJS', common],

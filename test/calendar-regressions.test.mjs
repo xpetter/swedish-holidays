@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import c from 'swedish-holidays';
+import c from 'swedish-calendar';
 
 test('calendar settings ignore prototypes and metadata without reading getters', () => {
     const inherited = Object.create({
@@ -13,11 +13,16 @@ test('calendar settings ignore prototypes and metadata without reading getters',
     const form = {
         daysOff: ['2026-03-03'],
         name: 'Stockholm',
+        get [Symbol.toStringTag]() {
+            throw Error('Tag getter ran');
+        },
         get other() {
             throw Error('Metadata getter ran');
         }
     };
     assert.equal(c.isSwedishBusinessDay('2026-03-03', form), false);
+    const tagged = { [Symbol.toStringTag]: 'Schedule', workingDays: ['2026-12-25'] };
+    assert.equal(c.isSwedishBusinessDay('2026-12-25', tagged), true);
     const settings = Object.create(null);
     settings.workingDays = ['2026-12-25'];
     assert.equal(c.isSwedishBusinessDay('2026-12-25', settings), true);
@@ -29,6 +34,45 @@ test('calendar settings ignore prototypes and metadata without reading getters',
         () => c.createSwedishCalendar({ daysOff: ['2026-01-02'], workingDays: ['2026-01-02'] }),
         /2026-01-02/
     );
+});
+
+test('time zone rules are reused and evicted without sharing schedule overrides', () => {
+    const original = Intl.DateTimeFormat;
+    let created = 0,
+        probes = 0;
+    Intl.DateTimeFormat = new Proxy(original, {
+        construct(target, args) {
+            created++;
+            const formatter = new target(...args);
+            const format = formatter.formatToParts.bind(formatter);
+            formatter.formatToParts = (time) => {
+                probes++;
+                return format(time);
+            };
+            return formatter;
+        }
+    });
+    try {
+        const timeZone = 'Europe/Stockholm';
+        const holiday = '2026-12-25';
+        const instant = new Date('2026-12-24T23:00Z');
+        assert.equal(c.isSwedishBusinessDay(holiday, { timeZone }), false);
+        const initial = probes;
+        assert.equal(c.isSwedishBusinessDay(holiday, { timeZone, workingDays: [holiday] }), true);
+        assert.equal(c.isSwedishBusinessDay(holiday, { timeZone }), false);
+        assert.equal(probes, initial);
+        assert.equal(c.getStockholmDate(instant), holiday);
+        assert.equal(probes, initial + 1);
+        assert.equal(created, 1);
+        for (const zone of Intl.supportedValuesOf('timeZone').slice(0, 40)) {
+            c.createSwedishCalendar({ timeZone: zone });
+        }
+        const before = created;
+        assert.equal(c.getStockholmDate(instant), holiday);
+        assert.equal(created, before + 1);
+    } finally {
+        Intl.DateTimeFormat = original;
+    }
 });
 
 test('missing local dates are excluded from shifts, totals, lists and overrides', () => {

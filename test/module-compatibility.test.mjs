@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
-import * as esm from 'swedish-holidays';
-import * as minESM from 'swedish-holidays/dist/swedish-calendar.min.mjs';
+import * as esm from 'swedish-calendar';
+import * as minESM from 'swedish-calendar/dist/swedish-calendar.min.mjs';
 
 const require = createRequire(import.meta.url);
-const commonjs = require('swedish-holidays');
+const commonjs = require('swedish-calendar');
 const source = readFileSync(new URL('../src/swedish-calendar.js', import.meta.url), 'utf8');
 const argumentsByName = {
     createSwedishCalendar: [],
@@ -62,7 +62,7 @@ function checkApi(api) {
 }
 
 test('minified CommonJS and ESM match all source exports', () => {
-    const minJS = require('swedish-holidays/dist/swedish-calendar.min.js');
+    const minJS = require('swedish-calendar/dist/swedish-calendar.min.js');
     checkApi(minJS);
     checkApi(minESM.default);
     assert.deepEqual(Object.keys(minESM), Object.keys(esm));
@@ -86,13 +86,13 @@ test('minified CommonJS and ESM match all source exports', () => {
     }
 });
 
-test('both minified builds link to versioned, self-contained source maps', () => {
+test('both minified builds link to maps referencing the packaged sources', () => {
     const version = require('../package.json').version;
     for (const ext of ['js', 'mjs']) {
         const file = 'swedish-calendar.min.' + ext;
         const url = new URL('../dist/' + file, import.meta.url);
         const code = readFileSync(url, 'utf8');
-        assert.ok(code.startsWith('/*! swedish-holidays v' + version + ' | Copyright'));
+        assert.ok(code.startsWith('/*! swedish-calendar v' + version + ' | Copyright'));
         assert.ok(code.includes('MIT License */'));
         assert.ok(code.trimEnd().endsWith('//# sourceMappingURL=' + file + '.map'));
         const map = JSON.parse(readFileSync(new URL(file + '.map', url), 'utf8'));
@@ -100,10 +100,8 @@ test('both minified builds link to versioned, self-contained source maps', () =>
         assert.equal(map.file, file);
         assert.ok(map.mappings.length > 0);
         assert.deepEqual(map.sources, ['../src/swedish-calendar.' + ext]);
-        assert.equal(
-            map.sourcesContent[0],
-            readFileSync(new URL(map.sources[0], url), 'utf8').replaceAll('\r\n', '\n')
-        );
+        assert.equal(map.sourcesContent, undefined);
+        assert.ok(readFileSync(new URL(map.sources[0], url), 'utf8').length > 0);
     }
 });
 

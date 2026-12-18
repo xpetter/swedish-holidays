@@ -8,7 +8,7 @@ for (const path of Object.keys(entries)) {
     if (!path.startsWith('./locales/')) {
         continue;
     }
-    const { default: pack } = await import('swedish-holidays/' + path.slice(2));
+    const { default: pack } = await import('swedish-calendar/' + path.slice(2));
     if (path !== './locales/' + pack.locale) {
         throw new Error('Locale mismatch in ' + path);
     }

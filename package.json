@@ -1,6 +1,6 @@
 {
-  "name": "swedish-holidays",
-  "version": "1.3.1",
+  "name": "swedish-calendar",
+  "version": "1.3.2",
   "description": "Standalone JavaScript library for Swedish public holidays, red days, work-free days, eves, and ISO week utilities.",
   "main": "src/swedish-calendar.js",
   "exports": {
@@ -15,49 +15,70 @@
       }
     },
     "./dist/swedish-calendar.min.js": {
-      "types": "./src/swedish-calendar.d.ts",
-      "default": "./dist/swedish-calendar.min.js"
+      "import": {
+        "types": "./src/swedish-calendar.d.mts",
+        "default": "./dist/swedish-calendar.min.mjs"
+      },
+      "require": {
+        "types": "./src/swedish-calendar.d.ts",
+        "default": "./dist/swedish-calendar.min.js"
+      }
     },
     "./dist/swedish-calendar.min.mjs": {
       "types": "./src/swedish-calendar.d.mts",
       "default": "./dist/swedish-calendar.min.mjs"
     },
     "./locales/sv": {
-      "types": "./src/locales/sv.d.mts",
-      "import": "./src/locales/sv.mjs"
+      "import": {
+        "types": "./src/locales/sv.d.mts",
+        "default": "./src/locales/sv.mjs"
+      }
     },
     "./locales/en": {
-      "types": "./src/locales/en.d.mts",
-      "import": "./src/locales/en.mjs"
+      "import": {
+        "types": "./src/locales/en.d.mts",
+        "default": "./src/locales/en.mjs"
+      }
     },
     "./locales/nb": {
-      "types": "./src/locales/nb.d.mts",
-      "import": "./src/locales/nb.mjs"
+      "import": {
+        "types": "./src/locales/nb.d.mts",
+        "default": "./src/locales/nb.mjs"
+      }
     },
     "./locales/da": {
-      "types": "./src/locales/da.d.mts",
-      "import": "./src/locales/da.mjs"
+      "import": {
+        "types": "./src/locales/da.d.mts",
+        "default": "./src/locales/da.mjs"
+      }
     },
     "./locales/fi": {
-      "types": "./src/locales/fi.d.mts",
-      "import": "./src/locales/fi.mjs"
+      "import": {
+        "types": "./src/locales/fi.d.mts",
+        "default": "./src/locales/fi.mjs"
+      }
     },
     "./locales/is": {
-      "types": "./src/locales/is.d.mts",
-      "import": "./src/locales/is.mjs"
+      "import": {
+        "types": "./src/locales/is.d.mts",
+        "default": "./src/locales/is.mjs"
+      }
     },
     "./locales/fr": {
-      "types": "./src/locales/fr.d.mts",
-      "import": "./src/locales/fr.mjs"
+      "import": {
+        "types": "./src/locales/fr.d.mts",
+        "default": "./src/locales/fr.mjs"
+      }
     },
     "./locales/de": {
-      "types": "./src/locales/de.d.mts",
-      "import": "./src/locales/de.mjs"
+      "import": {
+        "types": "./src/locales/de.d.mts",
+        "default": "./src/locales/de.mjs"
+      }
     }
   },
   "files": [
     "src",
-    "scripts/build-esm.mjs",
     "CHANGELOG.md",
     "README.sv.md",
     "API.md",
@@ -102,12 +123,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/xpetter/swedish-holidays.git"
+    "url": "git+https://github.com/xpetter/swedish-calendar.git"
   },
   "bugs": {
-    "url": "https://github.com/xpetter/swedish-holidays/issues"
+    "url": "https://github.com/xpetter/swedish-calendar/issues"
   },
-  "homepage": "https://github.com/xpetter/swedish-holidays#readme",
+  "homepage": "https://github.com/xpetter/swedish-calendar#readme",
   "engines": {
     "node": ">=18"
   },

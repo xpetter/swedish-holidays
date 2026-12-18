@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+## 1.3.2 - 2026-12-18
+
+### Migration
+
+- The package is now `swedish-calendar`. Update package imports and locale paths. The browser global and standalone filenames are unchanged.
+- GitHub releases include the verified npm tarball alongside the scripts and source maps.
+
+### Fixed
+
+- Aligned package exports with ESM and CommonJS types, including minified imports and ESM-only dictionaries.
+- Typed all 23 holiday keys and distinguished complete dictionaries from custom translations. TypeScript now checks for a non-empty custom dictionary and rejects extra keys visible at registration.
+- Preserved regional tags in `formatLocale` and corrected standalone month names in custom languages such as Japanese.
+- Allowed schedule metadata with a custom `Symbol.toStringTag` without invoking its getter.
+
+### Performance
+
+- Reused the 35 possible sets of named dates across years, including for scattered red-day queries. Added a performance check across 100 years.
+- Reused time zone rules and localized labels across queries.
+- Reduced the package size by referencing the included source files from both source maps. Standalone GitHub Release maps still embed the source.
+
 ## 1.3.1 - 2026-12-17
 
 ### Fixed
@@ -87,7 +107,7 @@
 - New `holidayNames` field on `getSwedishDayInfo()` results: an array of all
   named days on the date, ordered public holiday > eve > observance.
   `holidayName` and `holidayType` reflect the first (highest-priority) entry.
-- ESM support: `import SwedishCalendar from 'swedish-holidays'` and named
+- ESM support: default and named
   imports now work via a new `exports` map and `src/swedish-calendar.mjs`.
 - Test suite built on the Node.js built-in test runner (`npm test`).
 - ESLint and Prettier configuration (`npm run lint`, `npm run format`).

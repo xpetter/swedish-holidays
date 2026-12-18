@@ -1,3 +1,3 @@
-import type { LocalePack } from '../swedish-calendar.js';
-declare const pack: LocalePack & { locale: 'nb' };
+import type { BuiltInLocalePack } from '../swedish-calendar.js';
+declare const pack: BuiltInLocalePack & { locale: 'nb' };
 export default pack;

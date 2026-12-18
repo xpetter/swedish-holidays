@@ -1,17 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import calendar from 'swedish-holidays';
-import en from 'swedish-holidays/locales/en';
-import sv from 'swedish-holidays/locales/sv';
-import min from 'swedish-holidays/dist/swedish-calendar.min.mjs';
+import calendar from 'swedish-calendar';
+import en from 'swedish-calendar/locales/en';
+import sv from 'swedish-calendar/locales/sv';
+import min from 'swedish-calendar/dist/swedish-calendar.min.mjs';
 
-import da from 'swedish-holidays/locales/da';
-import fi from 'swedish-holidays/locales/fi';
-import icelandic from 'swedish-holidays/locales/is';
-import nb from 'swedish-holidays/locales/nb';
-import fr from 'swedish-holidays/locales/fr';
-import de from 'swedish-holidays/locales/de';
+import da from 'swedish-calendar/locales/da';
+import fi from 'swedish-calendar/locales/fi';
+import icelandic from 'swedish-calendar/locales/is';
+import nb from 'swedish-calendar/locales/nb';
+import fr from 'swedish-calendar/locales/fr';
+import de from 'swedish-calendar/locales/de';
 
 const require = createRequire(import.meta.url);
 const english = { locale: 'en' };
@@ -19,9 +19,9 @@ const eve = '2026-12-24';
 
 for (const [format, api] of Object.entries({
     esm: calendar,
-    cjs: require('swedish-holidays'),
+    cjs: require('swedish-calendar'),
     min,
-    minJS: require('swedish-holidays/dist/swedish-calendar.min.js')
+    minJS: require('swedish-calendar/dist/swedish-calendar.min.js')
 })) {
     test(format + ' preserves the original response and localizes all 23 named days', () => {
         const original = api.getSwedishNamedDays(2026);
@@ -31,7 +31,8 @@ for (const [format, api] of Object.entries({
             const localized = api.getSwedishNamedDays(2026, { locale: pack.locale });
             assert.deepEqual(Object.keys(pack.holidays).sort(), original.map((d) => d.key).sort());
             for (const [index, day] of localized.entries()) {
-                const { name, locale, ...record } = day;
+                const { name, locale, formatLocale, ...record } = day;
+                assert.equal(formatLocale, pack.locale);
                 assert.equal(locale, pack.locale);
                 assert.deepEqual(record, original[index]);
                 assert.equal(name, pack.holidays[day.key]);
@@ -45,6 +46,7 @@ for (const [format, api] of Object.entries({
         }
         const originalDay = api.getSwedishDayInfo(eve);
         assert.equal('locale' in originalDay, false);
+        assert.equal('formatLocale' in originalDay, false);
         assert.equal(originalDay.holidayName, 'Julafton');
         assert.deepEqual(api.getSwedishDayInfo(eve, {}), originalDay);
     });
@@ -75,6 +77,10 @@ test('regional date formatting and language fallback keep ISO fields unchanged',
     ]) {
         const info = calendar.getSwedishDayInfo(eve, { locale: tag });
         assert.equal(info.locale, locale);
+        assert.equal(
+            info.formatLocale,
+            locale === 'en' || tag === 'sv-SE' ? new Intl.Locale(tag).baseName : 'sv'
+        );
         assert.equal(info.date, eve);
         assert.equal(info.dayNameSv, 'Torsdag');
         assert.equal(info.dayName, locale === 'en' ? 'Thursday' : 'Torsdag');
@@ -183,7 +189,7 @@ for (const [method, collect] of [
             calendar,
             calendar.createSwedishCalendar({ locale: 'de' }),
             min,
-            require('swedish-holidays')
+            require('swedish-calendar')
         ]) {
             for (const name of [
                 'getSwedishDayInfo',
@@ -278,5 +284,37 @@ test('Midsummer labels describe the Swedish celebration', () => {
         ['de', 'Mittsommertag']
     ]) {
         assert.equal(calendar.getSwedishDayInfo('2026-06-20', { locale }).holidayName, name);
+    }
+});
+
+test('regional choices can be reused even without a base language pack', () => {
+    const c = calendar.createSwedishCalendar();
+    c.registerLocale('pt-BR', { holidays: { christmas_eve: 'Véspera de Natal' } });
+    const options = { locale: 'pt-br' };
+    const day = c.getSwedishDayInfo(eve, options);
+    const named = c.getSwedishHolidayEves(2026, options).find((d) => d.date === eve);
+    for (const result of [day, named]) {
+        assert.equal(result.locale, 'pt');
+        assert.equal(result.formatLocale, 'pt-BR');
+        assert.equal(
+            c.getSwedishDayInfo(eve, { locale: result.formatLocale }).holidayName,
+            'Véspera de Natal'
+        );
+    }
+    assert.equal(c.getSwedishDayInfo(eve, { locale: 'pt' }).holidayName, 'Julafton');
+});
+
+test('standalone month and weekday labels include locale-specific literals', () => {
+    for (const locale of Intl.DateTimeFormat.supportedLocalesOf(['ja', 'dz'])) {
+        const c = calendar.createSwedishCalendar({ locale });
+        c.registerLocale(locale, { holidays: { christmas_day: 'Christmas' } });
+        const options = { timeZone: 'UTC', calendar: 'gregory' };
+        const months = new Intl.DateTimeFormat(locale, { ...options, month: 'long' });
+        const weekdays = new Intl.DateTimeFormat(locale, { ...options, weekday: 'long' });
+        for (const day of c.getSwedishCalendar(2026)) {
+            const date = new Date(day.date);
+            assert.equal(day.monthName, months.format(date));
+            assert.equal(day.dayName, weekdays.format(date));
+        }
     }
 });

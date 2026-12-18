@@ -3,9 +3,40 @@ export type DateInput = string | Date;
 export interface LocaleOptions {
     locale?: string;
 }
+export type HolidayKey =
+    | 'new_years_day'
+    | 'twelfth_night_eve'
+    | 'epiphany'
+    | 'maundy_thursday'
+    | 'good_friday'
+    | 'easter_eve'
+    | 'easter_sunday'
+    | 'easter_monday'
+    | 'walpurgis_eve'
+    | 'may_day'
+    | 'ascension_day'
+    | 'pentecost_eve'
+    | 'pentecost_sunday'
+    | 'whit_monday_observance'
+    | 'national_day'
+    | 'midsummer_eve'
+    | 'midsummer_day'
+    | 'all_saints_eve'
+    | 'all_saints_day'
+    | 'christmas_eve'
+    | 'christmas_day'
+    | 'boxing_day'
+    | 'new_years_eve';
+export type HolidayTranslations = Readonly<Partial<Record<HolidayKey, string>>> &
+    {
+        [K in HolidayKey]: Readonly<Record<K, string>>;
+    }[HolidayKey];
 export interface LocalePack {
     locale: string;
-    holidays: Readonly<Record<string, string>>;
+    holidays: HolidayTranslations;
+}
+export interface BuiltInLocalePack extends LocalePack {
+    holidays: Readonly<Record<HolidayKey, string>>;
 }
 export interface BusinessDayOptions extends LocaleOptions {
     weekendDays?: readonly number[];
@@ -14,7 +45,7 @@ export interface BusinessDayOptions extends LocaleOptions {
     workingDays?: readonly DateInput[];
 }
 export interface NamedDay {
-    key: string;
+    key: HolidayKey;
     date: string;
     nameSv: string;
     kind: 'public_holiday' | 'eve' | 'observance';
@@ -43,16 +74,18 @@ export interface DayInfo {
 }
 export interface LocalizedDayInfo extends DayInfo {
     locale: string;
+    formatLocale: string;
     dayName: string;
     monthName: string;
     dateLabel: string;
-    holidayKey: string | null;
-    holidayKeys: string[];
+    holidayKey: HolidayKey | null;
+    holidayKeys: HolidayKey[];
     holidayNameSv: string | null;
     holidayNamesSv: string[];
 }
 export interface LocalizedNamedDay extends NamedDay {
     locale: string;
+    formatLocale: string;
     name: string;
 }
 export type DayResult<O> = O extends { locale: string } ? LocalizedDayInfo : DayInfo;
@@ -144,7 +177,10 @@ export function getMidsummerDay(year: number): string;
 export function getAllSaintsDay(year: number): string;
 export type EffectiveLocale<D, O> = D extends { locale: string } ? D : O;
 export interface BusinessCalendar<Defaults extends LocaleOptions = LocaleOptions> {
-    registerLocale(locale: string, pack: Pick<LocalePack, 'holidays'>): void;
+    registerLocale<T extends HolidayTranslations>(
+        locale: string,
+        pack: { holidays: T & Record<Exclude<keyof T, HolidayKey>, never> }
+    ): void;
     getSwedishDayInfo<O extends LocaleOptions | undefined>(
         input: DateInput,
         options: O

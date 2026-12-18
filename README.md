@@ -1,4 +1,4 @@
-# swedish-holidays
+# swedish-calendar
 
 [Svensk dokumentation](README.sv.md) · [API reference](API.md) · TypeScript declarations included for ESM and CommonJS.
 
@@ -16,9 +16,19 @@ Standalone JavaScript library for Swedish public holidays, red days, work-free d
 
 ## Installation
 
+### Node.js package
+
+From version 1.3.2, use `swedish-calendar` in imports and package subpaths. The old unscoped npm name belongs to a different project. Download `swedish-calendar-1.3.2.tgz` from the [GitHub release](https://github.com/xpetter/swedish-calendar/releases/tag/v1.3.2) once published, or run `npm ci` and `npm pack` in a checkout. Install the file in your application.
+
+```sh
+npm install ./swedish-calendar-1.3.2.tgz
+```
+
+The archive works without a registry publication. The browser global remains `SwedishCalendar`.
+
 ### Minified browser builds
 
-Use `dist/swedish-calendar.min.js` for a classic script or `dist/swedish-calendar.min.mjs` for native modules. Both files are standalone. Keep the matching `.map` file next to the script for debugging. Each map embeds its readable source.
+Use `dist/swedish-calendar.min.js` for a classic script or `dist/swedish-calendar.min.mjs` for native modules. Both files are standalone. For debugging, keep the matching `.map` file next to the script. Package and repository maps refer to the readable files in `../src/`. The standalone maps attached to a GitHub Release embed the source, so they also work when you download just the script and its map.
 
 ```html
 <meta charset="utf-8" />
@@ -35,7 +45,7 @@ Use `dist/swedish-calendar.min.js` for a classic script or `dist/swedish-calenda
 </script>
 ```
 
-After the corresponding tag is pushed, the versioned jsDelivr URL for the classic build is `https://cdn.jsdelivr.net/gh/xpetter/swedish-holidays@v1.3.1/dist/swedish-calendar.min.js`. Use the `.mjs` extension for the module. For an installed package, use `swedish-holidays/dist/swedish-calendar.min.js` with require or `swedish-holidays/dist/swedish-calendar.min.mjs` with import. The default package entry points still use readable code.
+After the corresponding tag is pushed, the versioned jsDelivr URL for the classic build is `https://cdn.jsdelivr.net/gh/xpetter/swedish-calendar@v1.3.2/dist/swedish-calendar.min.js`. Use the `.mjs` extension for the module. For an installed package, use `swedish-calendar/dist/swedish-calendar.min.js` with require or `swedish-calendar/dist/swedish-calendar.min.mjs` with import. The default package entry points still use readable code.
 
 ### Direct download
 
@@ -83,14 +93,14 @@ console.log(isSwedishRedDay('2026-12-25')); // true
 console.log(SwedishCalendar.getSwedishDayInfo('2026-12-24').holidayName); // "Julafton"
 ```
 
-If the package is installed from npm, `require('swedish-holidays')` and `import ... from 'swedish-holidays'` both work via the `exports` map in `package.json`.
+After installing the package file, `require('swedish-calendar')` and `import ... from 'swedish-calendar'` both work via the `exports` map in `package.json`.
 
 ## Languages
 
 All builds include Swedish (`sv`), English (`en`), Danish (`da`), Finnish (`fi`), Icelandic (`is`), Norwegian Bokmål (`nb`), French (`fr`) and German (`de`). The tag `no` also selects Bokmål. All languages use Swedish holiday rules. Omitting `locale` preserves the original Swedish response and field names. Pass a final options object to day, week, month, year and holiday list queries, or set a calendar default and override it for one call.
 
 ```javascript
-import { createSwedishCalendar, getSwedishDayInfo } from 'swedish-holidays';
+import { createSwedishCalendar, getSwedishDayInfo } from 'swedish-calendar';
 
 const day = getSwedishDayInfo('2026-12-24', { locale: 'en-GB' });
 console.log(day.dayName, day.dateLabel); // Thursday 24 December 2026
@@ -110,7 +120,11 @@ Language only affects labels. The calendar's `timeZone` determines which date an
 
 You can pass single-input queries directly to `Array.from(dates, getSwedishDayInfo)` or `dates.map(getSwedishDayInfo)`. These callbacks ignore a non-negative safe integer in the second position because JavaScript supplies the index there. To choose a language, use `dates.map(date => getSwedishDayInfo(date, { locale: 'en' }))`.
 
-Custom languages are local to one calendar and require `Intl` support. Register at least one translation. A regional pack such as `pt-BR` takes precedence over `pt`. If no regional pack matches, the calendar looks for the base language. Missing translations fall back to Swedish. Built-in languages cannot be replaced. See the [English dictionary](src/locales/en.mjs) for all 23 keys. Each pack is available as an ES module, for example `swedish-holidays/locales/nb`.
+For localized days and named entries, `locale` identifies the language and `formatLocale` preserves the regional choice. Pass `{ locale: day.formatLocale }` on the same calendar to reuse a regional pack or date format. Unknown languages return Swedish for both fields.
+
+Custom languages are local to one calendar and require `Intl` support. Register at least one translation. A regional pack such as `pt-BR` takes precedence over `pt`. If no regional pack matches, the calendar looks for the base language. Missing translations fall back to Swedish. Built-in languages cannot be replaced. See the [English dictionary](src/locales/en.mjs) for all 23 keys. Each pack is available as an ES module, for example `swedish-calendar/locales/nb`.
+
+Language packs use ES modules. In CommonJS, load a pack with `const { default: de } = await import('swedish-calendar/locales/de')` inside an async function. TypeScript exposes the 23 supported keys as `HolidayKey`, complete dictionaries as `BuiltInLocalePack` and partial user translations as `LocalePack`. A `HolidayTranslations` dictionary must contain at least one valid key. For a dictionary declared separately, use `satisfies HolidayTranslations` to check key names before registration.
 
 ## Concepts
 
@@ -206,8 +220,8 @@ Fields:
 - `isRedDay` — `true` if Sunday or public holiday
 - `isWorkFreeDay` — `true` if red day, Saturday, or one of the extra work-free eves
 - `isEve` — `true` if the day is a named eve
-- `holidayName` — Swedish name of the highest-priority named day, or `null`
-- `holidayNames` — Array of all Swedish names on the date (usually 0 or 1 entries, 2 when named days collide)
+- `holidayName` — Name of the highest-priority named day in the selected language (default Swedish), or `null`
+- `holidayNames` — Array of all names in the selected language on the date (usually 0 or 1 entries, 2 when named days collide)
 - `holidayType` — `'public_holiday' | 'eve' | 'observance' | 'none'`
 - `nextDayIsWorkFree` — `true` if the following day is work-free
 
@@ -374,7 +388,7 @@ The current implementation includes:
 ## Business days and annual calendars
 
 ```js
-import calendar from 'swedish-holidays';
+import calendar from 'swedish-calendar';
 
 const due = calendar.addBusinessDays('2026-12-23', 1); // 2026-12-28
 calendar.countBusinessDays('2026-12-23', due); // 1
@@ -410,7 +424,7 @@ office.getNextBusinessDay('2026-05-13'); // 2026-05-16
 office.getBusinessDays('2026-05-14', '2026-05-18'); // ['2026-05-16']
 ```
 
-The factory snapshots its settings and provides calendar queries alongside the ten business and bridge methods. Omit the options argument on business and bridge methods. The same settings are available as the final argument on their standalone equivalents. Schedule settings must be own properties. The language can also come from a class getter for `locale`. Objects with a recognized setting may carry additional metadata such as a schedule name. An empty object uses defaults. A nonempty object containing only unknown keys throws `TypeError`. TypeScript exports `BusinessDayOptions` and `BusinessCalendar`.
+Reuse one calendar for repeated queries with the same settings, especially when converting instants in a time zone. The factory snapshots its settings and provides calendar queries alongside the ten business and bridge methods. Omit the options argument on business and bridge methods. The same settings are available as the final argument on their standalone equivalents. Schedule settings must be own properties. The language can also come from a class getter for `locale`. Objects with a recognized setting may carry additional metadata such as a schedule name. An empty object uses defaults. A nonempty object containing only unknown keys throws `TypeError`. TypeScript exports `BusinessDayOptions` and `BusinessCalendar`.
 
 ISO weekdays run from 1 (Monday) to 7 (Sunday). The default weekend is Saturday and Sunday. At least one weekday must remain available. Named public holidays and work-free eves remain days off regardless of weekend settings. Explicit date overrides take precedence. The time zone defaults to UTC and affects Date objects, including exceptions. Date strings already represent civil dates. A schedule leaves the standard Swedish calendar flags unchanged.
 
@@ -458,14 +472,14 @@ npm run format:check # Prettier (check only)
 CI runs tests, lint, and format checks on Node.js 22, 24, and 26.
 Node.js 18 and 20 run the dependency-free tests and ESM check for backward compatibility.
 
-Run `npm run coverage` for line, branch and function coverage. Run `npm run check:package` after the ESM check to install a temporary tarball offline and test ESM, CommonJS and TypeScript consumers. CI also runs on Windows. Pushing a version tag matching `package.json` (for example `v1.3.1` for version 1.3.1) builds a downloadable tarball after all checks pass. When a GitHub Release is published, a separate workflow uploads the two minified builds and both source maps from its tag. Publishing to npm remains manual.
+Run `npm run coverage` for line, branch and function coverage. Run `npm run check:package` after the ESM check to install a temporary tarball offline and test ESM, CommonJS and TypeScript consumers. CI also runs on Windows. Pushing a version tag matching `package.json` (for example `v1.3.2` for version 1.3.2) builds a downloadable tarball after all checks pass. Publishing a GitHub Release triggers verification of the tagged package. A separate upload job attaches that tested tarball, both minified scripts and both source maps. Publishing to npm remains manual.
 
 ### Regression checks
 
 - `npm run coverage` requires at least 95% line coverage on Node.js 26. The tests include public API fixtures from 1.1.1.
 - `npm run check:reference` compares 400 years of ISO weeks against Python 3 (3.8 or later).
-- `npm run check:performance` compares median counting and listing times for a 20-year interval.
-- `npm run check:package` checks TypeScript 5, 6 and 7 consumers and enforces a 96 KiB compressed package limit including both source maps.
+- `npm run check:performance` compares median counting and listing times for a 20-year interval and compares indexed holiday searches with day-by-day scans. It also checks the same 10,000 red-day queries grouped by year and interleaved across 100 years.
+- `npm run check:package` checks TypeScript 5, 6 and 7 consumers and enforces a 72 KiB compressed package limit including both source maps.
 - `npm run check:dist` checks the generated files and limits each minified script to 27 KiB uncompressed and 8 KiB gzipped.
 - `npm run check:memory` limits retained heap growth to 8 MiB after a full-range count with a 96 MiB old-space limit.
 - `npm run build:docs` generates `API.md` from the public declarations and JSDoc. CI runs `npm run check:docs` to detect stale documentation.

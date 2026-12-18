@@ -1,4 +1,4 @@
-name: Attach browser builds
+name: Attach release assets
 
 on:
   release:
@@ -8,19 +8,24 @@ permissions:
   contents: read
 
 jobs:
-  attach:
+  package:
     if: startsWith(github.event.release.tag_name, 'v')
+    uses: ./.github/workflows/package.yml
+
+  attach:
+    needs: package
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          persist-credentials: false
-      - name: Upload minified scripts and source maps from the release tag
+          name: swedish-calendar
+          path: assets
+      - name: Attach the verified tarball, minified scripts and source maps
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          test "$TAG" = "v$(jq -r .version package.json)"
-          gh release upload "$TAG" dist/swedish-calendar.min.{js,mjs}{,.map}
+          gh release upload "$TAG" "assets/swedish-calendar-${TAG#v}.tgz" assets/swedish-calendar.min.{js,mjs}{,.map}

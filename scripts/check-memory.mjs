@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createSwedishCalendar } from 'swedish-holidays';
+import { createSwedishCalendar } from 'swedish-calendar';
 
 // Keep the calendar alive so an unbounded per-year cache is visible after GC.
 const calendar = createSwedishCalendar({ timeZone: 'Pacific/Apia' });
