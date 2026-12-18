@@ -1,6 +1,6 @@
 # swedish-calendar
 
-[Svensk dokumentation](README.sv.md) · [Guide](https://github.com/xpetter/swedish-calendar/blob/v1.4.0/GUIDE.md) · [API reference](https://github.com/xpetter/swedish-calendar/blob/v1.4.0/API.md) · TypeScript declarations included for ESM and CommonJS.
+[Svensk dokumentation](README.sv.md) · [Guide](https://github.com/xpetter/swedish-calendar/blob/v1.4.1/GUIDE.md) · [API reference](https://github.com/xpetter/swedish-calendar/blob/v1.4.1/API.md) · TypeScript declarations included for ESM and CommonJS.
 
 Standalone JavaScript library for Swedish public holidays, red days, work-free days, eves, and ISO week utilities.
 
@@ -18,10 +18,10 @@ Standalone JavaScript library for Swedish public holidays, red days, work-free d
 
 ### Node.js package
 
-From version 1.3.2, use `swedish-calendar` in imports and package subpaths. The old unscoped npm name belongs to a different project. Download `swedish-calendar-1.4.0.tgz` from the [GitHub release](https://github.com/xpetter/swedish-calendar/releases/tag/v1.4.0) once published, or run `npm ci` and `npm pack` in a checkout. Install the file in your application.
+From version 1.3.2, use `swedish-calendar` in imports and package subpaths. The old unscoped npm name belongs to a different project. Download `swedish-calendar-1.4.1.tgz` from the [GitHub release](https://github.com/xpetter/swedish-calendar/releases/tag/v1.4.1) once published, or run `npm ci` and `npm pack` in a checkout. Install the file in your application.
 
 ```sh
-npm install ./swedish-calendar-1.4.0.tgz
+npm install ./swedish-calendar-1.4.1.tgz
 ```
 
 Use the same package name in both module systems. Node.js selects the matching entry point through the package's `exports` map, including in projects with `"type": "module"`. The browser global remains `SwedishCalendar`.
@@ -57,9 +57,9 @@ Use `dist/swedish-calendar.min.js` for a classic script or `dist/swedish-calenda
 </script>
 ```
 
-After the corresponding tag is pushed, the versioned jsDelivr URL for the classic build is `https://cdn.jsdelivr.net/gh/xpetter/swedish-calendar@v1.4.0/dist/swedish-calendar.min.js`. Use the `.mjs` extension for the module. For an installed package, use `swedish-calendar/dist/swedish-calendar.min.js` with require or `swedish-calendar/dist/swedish-calendar.min.mjs` with import. The default package entry points still use readable code.
+After the corresponding tag is pushed, the versioned jsDelivr URL for the classic build is `https://cdn.jsdelivr.net/gh/xpetter/swedish-calendar@v1.4.1/dist/swedish-calendar.min.js`. Use the `.mjs` extension for the module. For an installed package, use `swedish-calendar/dist/swedish-calendar.min.js` with require or `swedish-calendar/dist/swedish-calendar.min.mjs` with import. The default package entry points still use readable code.
 
-For copying individual files, see the [browser and Node.js examples](https://github.com/xpetter/swedish-calendar/blob/v1.4.0/GUIDE.md#direct-download).
+For copying individual files, see the [browser and Node.js examples](https://github.com/xpetter/swedish-calendar/blob/v1.4.1/GUIDE.md#direct-download).
 
 ## Optional plugins
 
@@ -74,16 +74,18 @@ console.log(day.extra.flagdays); // ['Kung Carl XVI Gustafs namnsdag']
 
 Use `plugins: 'flagdays'` or `plugins: 'namedays'` for just one plugin. The optional module loads only your selections. Queries then run synchronously. Missing entries have no key in `day.extra`. In CommonJS, use `await import('swedish-calendar/extras')` inside an async function.
 
-Combine built-ins with your own JSON files using `plugins: ['flagdays', { club: './club.json' }]`. See the [plugin guide](https://github.com/xpetter/swedish-calendar/blob/v1.4.0/GUIDE.md#plugins) for browser downloads, election rules and [custom data](src/plugins/plugin.schema.json).
+For standalone browser downloads, use `namedays.min.mjs` with the 1.4.1 loader. The package import handles this automatically.
+
+Combine built-ins with your own JSON files using `plugins: ['flagdays', { club: './club.json' }]`. See the [plugin guide](https://github.com/xpetter/swedish-calendar/blob/v1.4.1/GUIDE.md#plugins) for browser downloads, election rules and [custom data](src/plugins/plugin.schema.json).
 
 ## Languages
 
-Use `calendar.getSwedishDayInfo('2026-12-24', { locale: 'en-GB' })` for localized labels. The calendar includes Swedish, English, Danish, Finnish, Icelandic, Norwegian Bokmål, French and German. See [languages and custom translations](https://github.com/xpetter/swedish-calendar/blob/v1.4.0/GUIDE.md#languages).
+Use `calendar.getSwedishDayInfo('2026-12-24', { locale: 'en-GB' })` for localized labels. The calendar includes Swedish, English, Danish, Finnish, Icelandic, Norwegian Bokmål, French and German. See [languages and custom translations](https://github.com/xpetter/swedish-calendar/blob/v1.4.1/GUIDE.md#languages).
 
 ## API
 
-Read the [calendar guide](https://github.com/xpetter/swedish-calendar/blob/v1.4.0/GUIDE.md) for all day fields, holiday rules, ISO weeks, time zones, work schedules and array callbacks. See the [API reference](https://github.com/xpetter/swedish-calendar/blob/v1.4.0/API.md) for types and method signatures.
+Read the [calendar guide](https://github.com/xpetter/swedish-calendar/blob/v1.4.1/GUIDE.md) for all day fields, holiday rules, ISO weeks, time zones, work schedules and array callbacks. See the [API reference](https://github.com/xpetter/swedish-calendar/blob/v1.4.1/API.md) for types and method signatures.
 
 ## Development
 
-[Build and regression checks](https://github.com/xpetter/swedish-calendar/blob/v1.4.0/GUIDE.md#development) · [Changelog](https://github.com/xpetter/swedish-calendar/blob/v1.4.0/CHANGELOG.md) · [MIT license](LICENSE)
+[Build and regression checks](https://github.com/xpetter/swedish-calendar/blob/v1.4.1/GUIDE.md#development) · [Changelog](https://github.com/xpetter/swedish-calendar/blob/v1.4.1/CHANGELOG.md) · [MIT license](LICENSE)

@@ -220,6 +220,43 @@ try {
  const mappedExtras=dates.map(plain.getSwedishDayInfo).map(info=>info.extra);
  const namedaysOnly=await loadSwedishCalendar({plugins:'namedays'});
  const customOnly=await loadSwedishCalendar({plugins:{office:plugin}});
+ const settings = { name:'Stockholm', locale:'fr', plugins:{office:plugin} };
+ const withMetadata=await loadSwedishCalendar(settings);
+ const localized:string=withMetadata.getSwedishDayInfo(date).formatLocale;
+ const dataOnly=await loadSwedishCalendar({name:'Club',plugins:{club:{annual:{'02-29':'Leap day'}}}});
+ const mixed=await loadSwedishCalendar({plugins:[{club:'./club.json'},'namedays',{team:{years:{2027:false}}}]});
+ // @ts-expect-error a custom plugin must define a data table
+ loadSwedishCalendar({plugins:{company:{}}});
+ // @ts-expect-error a schema alone supplies no data
+ loadSwedishCalendar({plugins:{company:{$schema:'https://example.org/schema'}}});
+ // @ts-expect-error namedays is a reserved plugin ID
+ loadSwedishCalendar({plugins:{namedays:{annual:{'01-01':['A']}}}});
+ // @ts-expect-error flagdays is a reserved plugin ID
+ loadSwedishCalendar({plugins:{flagdays:'flags.json'}});
+ // @ts-expect-error prototype is reserved
+ loadSwedishCalendar({plugins:{prototype:'events.json'}});
+ // @ts-expect-error Object.prototype properties are reserved
+ loadSwedishCalendar({plugins:{constructor:'events.json'}});
+ // @ts-expect-error Object.prototype methods are reserved
+ loadSwedishCalendar({plugins:{toString:'events.json'}});
+ // @ts-expect-error annual keys must have exactly two digits on each side
+ loadSwedishCalendar({plugins:{club:{annual:{'011-000':true}}}});
+ // @ts-expect-error a valid table does not allow unknown fields
+ loadSwedishCalendar({plugins:{company:{annual:{'01-01':'A'},dates_wrong:{'2027-01-01':'B'}}}});
+ // @ts-expect-error annual keys need padded months and days
+ loadSwedishCalendar({plugins:{office:{annual:{'1-2':'Foo'}}}});
+ // @ts-expect-error full dates belong in dates
+ loadSwedishCalendar({plugins:{office:{annual:{'2026-01-01':'Foo'}}}});
+ // @ts-expect-error annual keys must be dates
+ loadSwedishCalendar({plugins:{office:{annual:{foo:'Foo'}}}});
+ // @ts-expect-error years requires numeric year keys
+ loadSwedishCalendar({plugins:{office:{years:{foo:'Foo'}}}});
+ // @ts-expect-error since also checks recurring dates
+ loadSwedishCalendar({plugins:{office:{since:{2026:{'01-01':'Foo',typo:'Foo'}}}}});
+ // @ts-expect-error a mapping needs a plugin ID
+ loadSwedishCalendar({plugins:{}});
+ // @ts-expect-error mappings cannot be empty inside lists either
+ loadSwedishCalendar({plugins:['flagdays',{}]});
  // @ts-expect-error a day with no locale has no localized weekday
  plain.getSwedishDayInfo(date).dayName;
  // @ts-expect-error extras are read-only
@@ -301,7 +338,11 @@ try {
             execFileSync(process.execPath, [script], { cwd: dir, stdio: 'inherit' });
         }
     }
-    const standalone = await standaloneExtras(join(dir, 'node_modules', 'swedish-calendar'));
+    const installed = join(dir, 'node_modules', 'swedish-calendar');
+    const pluginFiles = readdirSync(join(installed, 'src', 'plugins'));
+    assert.ok(pluginFiles.includes('namedays.mjs'));
+    assert.ok(!pluginFiles.includes('namedays.json'), 'Do not ship the name list twice');
+    const standalone = await standaloneExtras(installed);
     for (const [file, content] of Object.entries(standalone)) {
         writeFileSync(join(dir, file), content);
     }

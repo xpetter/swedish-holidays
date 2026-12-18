@@ -398,7 +398,7 @@ const SwedishCalendar = (function () {
                 selected = display(undefined, custom, defaultLocale);
             },
             getSwedishDayInfo: (input, opts) =>
-                getSwedishDayInfo(parse(input), select(queryOptions(opts))),
+                describeDay(parse(input), select(queryOptions(opts))),
             getSwedishDayInfoByIsoWeek: (week, day, year, opts) =>
                 getSwedishDayInfoByIsoWeek(week, day, year, select(opts)),
             getSwedishCalendar: (year, opts) =>
@@ -412,7 +412,7 @@ const SwedishCalendar = (function () {
             getSwedishHolidayEves: (year, opts) =>
                 getSwedishHolidayEves(year, select(queryOptions(opts))),
             getHolidaysBetween: (start, end, opts) =>
-                getHolidaysBetween(parse(start), parse(end), select(opts))
+                holidaysBetweenDates(parse(start), parse(end), select(opts))
         };
     }
 
@@ -421,7 +421,11 @@ const SwedishCalendar = (function () {
     /** Describe a calendar date, optionally adding localized names and a formatted date. */
     function getSwedishDayInfo(input, options) {
         const lang = display(queryOptions(options));
-        const date = normalizeInputDate(input);
+        return describeDay(normalizeInputDate(input), lang);
+    }
+
+    // Internal callers already have a validated calendar date at midnight UTC.
+    function describeDay(date, lang) {
         const year = date.getUTCFullYear();
         const isoDate = toIsoDate(date);
         const dayOfWeek = date.getUTCDay();
@@ -476,7 +480,8 @@ const SwedishCalendar = (function () {
 
     /** Describe an ISO week date (Monday = 1). */
     function getSwedishDayInfoByIsoWeek(isoWeek, isoDayOfWeek, isoWeekYear, options) {
-        return getSwedishDayInfo(getDateFromIsoWeek(isoWeek, isoDayOfWeek, isoWeekYear), options);
+        const date = getDateFromIsoWeek(isoWeek, isoDayOfWeek, isoWeekYear);
+        return describeDay(date, display(queryOptions(options)));
     }
 
     /** Convert an ISO week date to YYYY-MM-DD. */
@@ -602,7 +607,7 @@ const SwedishCalendar = (function () {
             date.getUTCFullYear() === year;
             date = addDays(date, 1)
         ) {
-            days.push(getSwedishDayInfo(date, lang));
+            days.push(describeDay(date, lang));
         }
         return days;
     }
@@ -621,7 +626,11 @@ const SwedishCalendar = (function () {
     /** Named holiday entries in [start,end), including collisions. */
     function getHolidaysBetween(start, end, options) {
         const lang = display(options);
-        const [from, to] = orderedDates(normalizeInputDate(start), normalizeInputDate(end));
+        return holidaysBetweenDates(normalizeInputDate(start), normalizeInputDate(end), lang);
+    }
+
+    function holidaysBetweenDates(start, end, lang) {
+        const [from, to] = orderedDates(start, end);
         if (from.getTime() === to.getTime()) {
             return [];
         }
@@ -666,7 +675,7 @@ const SwedishCalendar = (function () {
         const lang = display(options);
         const [from, to] = monthBounds(year, month);
         return Array.from({ length: (to - from) / DAY_MS }, (_, i) =>
-            getSwedishDayInfo(addDays(from, i), lang)
+            describeDay(addDays(from, i), lang)
         );
     }
 
@@ -675,8 +684,9 @@ const SwedishCalendar = (function () {
         const lang = display(options);
         const first = isoWeekYear === 1582 ? 6 : 1;
         const last = isoWeekYear === 9999 && isoWeek === 52 ? 5 : 7;
+        const from = getDateFromIsoWeek(isoWeek, first, isoWeekYear);
         return Array.from({ length: last - first + 1 }, (_, i) =>
-            getSwedishDayInfoByIsoWeek(isoWeek, first + i, isoWeekYear, lang)
+            describeDay(addDays(from, i), lang)
         );
     }
 
@@ -772,7 +782,7 @@ const SwedishCalendar = (function () {
         return rules;
     }
 
-    function readOptions(options) {
+    function readOptions(options, extension) {
         const allowed = ['daysOff', 'workingDays', 'weekendDays', 'timeZone', 'locale'];
         if (!options || typeof options !== 'object' || Array.isArray(options)) {
             throw new TypeError('Expected an object with calendar options.');
@@ -786,7 +796,9 @@ const SwedishCalendar = (function () {
         if (!tagged && Object.prototype.toString.call(options) !== '[object Object]') {
             throw new TypeError('Expected an object with calendar options.');
         }
-        if ((tagged || Reflect.ownKeys(options).length) && !allowed.some(recognized)) {
+        // The optional loader can supply its own key as the only setting.
+        const extended = extension === 'plugins' && recognized(extension);
+        if (!extended && (tagged || Reflect.ownKeys(options).length) && !allowed.some(recognized)) {
             throw new TypeError('Unknown calendar options. Expected ' + allowed.join(', ') + '.');
         }
         const settings = Object.create(null);
@@ -842,8 +854,8 @@ const SwedishCalendar = (function () {
     }
 
     /** Create a working schedule with its own locale, translations and time zone. */
-    function createSwedishCalendar(options = {}) {
-        const { weekend, parse, overrides, skipped, locale } = readOptions(options);
+    function createSwedishCalendar(options = {}, extension) {
+        const { weekend, parse, overrides, skipped, locale } = readOptions(options, extension);
         const years = new Map();
         const regular = (date) => !weekend.has(getIsoDayOfWeek(date));
         // Store only deviations from the repeating weekday pattern.

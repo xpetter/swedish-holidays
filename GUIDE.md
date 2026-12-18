@@ -35,9 +35,11 @@ All four tables are optional. Supply at least one. Each value may be any JSON va
 
 Use a file path, URL, or inline data such as `plugins: { club: { annual: { '01-09': 'Meeting' } } }`. Use `new URL('./club.json', import.meta.url)` for a file relative to your own ES module. Choose a unique ID starting with an ASCII letter followed by letters, digits, underscores or hyphens. Relative paths use the working directory in Node.js and the document base URL in a browser. Use trusted configuration for URLs and paths. The built-in names `namedays` and `flagdays`, prototype keys and `prototype` are reserved. Unknown plugin names, invalid dates and unreadable files reject initialization. TypeScript users can check inline tables with `satisfies CalendarPlugin` from `swedish-calendar/extras`.
 
-The loader adds `extra` to the fresh records returned by `getSwedishDayInfo`, `getSwedishDayInfoByIsoWeek`, `getSwedishWeek`, `getSwedishMonth` and `getSwedishCalendar`. It uses local calendar dates, including when ISO weeks cross years. Extras are immutable and can be shared across days. Custom data is read once per calendar. Create a new instance to reload it. Holiday lists, work schedules and the synchronous core API stay unchanged.
+The loader adds `extra` to the fresh records returned by `getSwedishDayInfo`, `getSwedishDayInfoByIsoWeek`, `getSwedishWeek`, `getSwedishMonth` and `getSwedishCalendar`. It uses local calendar dates, including when ISO weeks cross years. Extras are immutable and can be shared across days. Inline data is copied before the loader returns its promise. Multiple IDs with the same file path or URL share a single read and immutable values within that calendar. Create a new calendar to reload files. Node.js accepts local UTF-8 JSON with or without a BOM and accepts both `file:` URL objects and their `.href` strings. Holiday lists, work schedules and the synchronous core API stay unchanged.
 
-For browsers, serve `swedish-calendar.min.mjs`, `swedish-calendar.extras.min.mjs` and your chosen files (`namedays.json`, `flagdays.min.mjs`) in the same folder over HTTP. Import `loadSwedishCalendar` from `./swedish-calendar.extras.min.mjs`. For unminified use, retain the layout of `src/extras.mjs`, `src/swedish-calendar.mjs` and the selected files in `src/plugins/` (`namedays.json`, `flagdays.mjs`). Bundlers must preserve the JSON asset referenced by `new URL(..., import.meta.url)`.
+For browsers, serve `swedish-calendar.min.mjs`, `swedish-calendar.extras.min.mjs` and your chosen files (`namedays.min.mjs`, `flagdays.min.mjs`) in the same folder over HTTP. Import `loadSwedishCalendar` from `./swedish-calendar.extras.min.mjs`. For unminified use, retain the layout of `src/extras.mjs`, `src/swedish-calendar.mjs` and the selected files in `src/plugins/` (`namedays.mjs`, `flagdays.mjs`). When upgrading standalone files from 1.4.0, replace the name list JSON with the matching ES module. The package import and custom JSON format stay the same.
+
+For an esbuild browser bundle, enable `--format=esm --splitting --outdir=dist` and deploy the emitted chunks together. Each built-in loads on first use and is shared by subsequent calendars. After a failed download the loader drops its cached promise. Browsers can cache failed module imports until the page reloads.
 
 ### Name list
 
@@ -494,20 +496,20 @@ npm run format:check # Prettier (check only)
 ```
 
 CI runs tests, lint, and format checks on Node.js 22, 24, and 26.
-Node.js 18 and 20 run the dependency-free tests and ESM check for backward compatibility.
+Node.js 18 and 20 run the dependency-free tests and generated module checks for backward compatibility.
 
-Run `npm run coverage` for line, branch and function coverage. Run `npm run check:package` after the ESM check to install a temporary tarball offline and test ESM, CommonJS and TypeScript consumers. CI also runs on Windows. Pushing a version tag matching `package.json` (for example `v1.4.0` for version 1.4.0) builds a downloadable tarball after all checks pass. Publishing a GitHub Release triggers verification of the tagged package. A separate upload job attaches the tested tarball, both core builds and their maps, the optional module, flag days, name list and schema. To create that directory locally, run `PACK_DESTINATION=/tmp/calendar-assets npm run check:package` in a POSIX shell. Publishing to npm remains manual.
+Run `npm run coverage` for line, branch and function coverage. Run `npm run check:package` after the ESM check to install a temporary tarball offline and test ESM, CommonJS and TypeScript consumers. CI also runs on Windows. Pushing a version tag matching `package.json` (for example `v1.4.1` for version 1.4.1) builds a downloadable tarball after all checks pass. Publishing a GitHub Release triggers verification of the tagged package. A separate upload job attaches the tested tarball, both core builds and their maps, the optional module, flag days, name list and schema. To create that directory locally, run `PACK_DESTINATION=/tmp/calendar-assets npm run check:package` in a POSIX shell. Publishing to npm remains manual.
 
 ### Regression checks
 
 - `npm run coverage` requires at least 95% line coverage on Node.js 26. The tests include public API fixtures from 1.1.1.
 - `npm run check:reference` compares 400 years of ISO weeks against Python 3 (3.8 or later).
-- `npm run check:performance` compares median counting and listing times for a 20-year interval and compares indexed holiday searches with day-by-day scans. It also checks 10,000 red-day queries in two different orders across 100 years and compares weekly holiday results with filtered annual lists.
+- `npm run check:performance` compares median counting and listing times for a 20-year interval and compares indexed holiday searches with day-by-day scans. It also checks 10,000 red-day queries in two different orders across 100 years and compares weekly holiday results with filtered annual lists. It reports first plugin load, repeated initialization and calendar generation separately.
 - `npm run check:package` checks TypeScript 5, 6 and 7 consumers with and without `exactOptionalPropertyTypes` and enforces a 72 KiB compressed package limit including both source maps. It also checks the standalone plugin module (2 KiB gzip), flag days (1 KiB gzip) and name list (4 KiB gzip).
 - `npm run check:dist` checks the generated files and limits each minified script to 27 KiB uncompressed and 8 KiB gzipped.
 - `npm run check:memory` limits retained heap growth to 8 MiB after a full-range count with a 96 MiB old-space limit.
 - `npm run build:docs` generates `API.md` from the public declarations and JSDoc. CI runs `npm run check:docs` to detect stale documentation.
-- Run `npx playwright install chromium firefox webkit` then `npm run check:browser`. For Chromium only, use `npm run check:browser -- chromium`.
+- Run `npx playwright install chromium firefox webkit` then `npm run check:browser`. These checks include an esbuild browser bundle with lazy imports. For Chromium only, use `npm run check:browser -- chromium`.
 
 ## License
 
@@ -517,6 +519,7 @@ Run `npm run coverage` for line, branch and function coverage. Run `npm run chec
 
 `src/swedish-calendar.js` is the source of truth for the calendar implementation.
 Edit built-in translations in `src/locales/*.mjs`. The build embeds them in the classic source before generating the other formats.
+Edit names in `src/plugins/namedays.json` and run `npm run build:namedays`. Commit the generated `src/plugins/namedays.mjs`. Only the generated name module is included in the package.
 After changing the source or package version, run `npm run build` and commit the generated standalone ESM file and the four files in `dist/`. Terser is a development dependency.
 `npm test` checks the ESM source and compares the minified APIs with the originals. CI checks the generated files byte for byte. `npm pack` runs the full build before packaging.
 The compatibility tests load the module graph as ESM without CommonJS interop and verify every

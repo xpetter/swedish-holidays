@@ -1,16 +1,18 @@
 import { createSwedishCalendar } from './swedish-calendar.mjs';
 
 const empty = Object.freeze({});
-let nameDays;
 
 async function readJSON(source) {
-    // In Node, resolve local paths against the working directory. Browser fetch
-    // resolves relative paths against the page, not this library's location.
-    const local =
-        source instanceof URL ? source.protocol === 'file:' : !/^https?:\/\//i.test(source);
-    if (local && typeof process !== 'undefined' && process.versions?.node) {
-        const { readFile } = await import(/* webpackIgnore: true */ 'node:fs/promises');
-        return JSON.parse(await readFile(source, 'utf8'));
+    // Defer Node resolution so browser bundlers can build the local-file branch.
+    if (
+        typeof process !== 'undefined' &&
+        process.versions?.node &&
+        !/^(?:https?:\/\/|data:|blob:)/i.test(source)
+    ) {
+        const fs = 'node:fs/promises';
+        const { readFile } = await import(/* webpackIgnore: true */ fs);
+        const path = /^file:/i.test(source) ? new URL(source) : source;
+        return JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/, ''));
     }
     const response = await fetch(source);
     if (!response.ok) {
@@ -19,37 +21,25 @@ async function readJSON(source) {
     return response.json();
 }
 
-// Only this bundled, immutable index is shared across calendars. Drop failed
-// requests so a later call can retry, even after a transient network failure.
-function loadNames() {
-    nameDays ??= readJSON(new URL('./plugins/namedays.json', import.meta.url))
-        .then(({ annual }) => {
-            const result = new Map();
-            for (const [date, names] of Object.entries(annual)) {
-                if (
-                    !Array.isArray(names) ||
-                    !names.length ||
-                    !names.every((n) => typeof n === 'string' && n.trim())
-                ) {
-                    throw new TypeError('Invalid names for ' + date);
-                }
-                result.set(monthDay(date), Object.freeze({ namedays: Object.freeze(names) }));
-            }
-            return result;
-        })
-        .catch((error) => {
-            nameDays = undefined;
-            throw error;
-        });
-    return nameDays;
+// Only built-ins are shared across calendars. Drop failed promises for retries.
+function lazy(load) {
+    let pending;
+    return () =>
+        (pending ??= load()
+            .then((mod) => mod.default)
+            .catch((error) => {
+                pending = undefined;
+                throw error;
+            }));
 }
 
+const loadNames = lazy(() => import('./plugins/namedays.mjs'));
+const loadFlags = lazy(() => import('./plugins/flagdays.mjs'));
+
 function entries(value) {
-    if (
-        !value ||
-        typeof value !== 'object' ||
-        (Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null)
-    ) {
+    // An ordinary object from another realm has its own Object.prototype.
+    const proto = value && typeof value === 'object' ? Object.getPrototypeOf(value) : undefined;
+    if (proto !== null && (!proto || Object.getPrototypeOf(proto) !== null)) {
         throw new TypeError('Expected a calendar plugin object.');
     }
     return Object.entries(value);
@@ -98,17 +88,21 @@ function snapshot(value, parents) {
     }
     parents.add(value);
     const copy = Array.isArray(value)
-        ? value.map((child) => snapshot(child, parents))
+        ? Array.from(value, (child) => snapshot(child, parents))
         : Object.fromEntries(entries(value).map(([k, v]) => [k, snapshot(v, parents)]));
     parents.delete(value);
     return Object.freeze(copy);
 }
 
-function put(table, key, id, value) {
+function put(table, key, ids, value) {
     if (!table.has(key)) {
         table.set(key, {});
     }
-    table.get(key)[id] = snapshot(value);
+    const copy = snapshot(value);
+    const row = table.get(key);
+    for (const id of ids) {
+        row[id] = copy;
+    }
 }
 
 function merge(base, patch) {
@@ -123,12 +117,12 @@ function merge(base, patch) {
     return Object.freeze(result);
 }
 
-function indexPlugins(names, plugins) {
+function createTables() {
     const annual = new Map(),
         since = new Map(),
         dates = new Map(),
         years = new Map();
-    for (const [id, plugin] of plugins) {
+    function add(ids, plugin) {
         let hasData = false;
         for (const [field, data] of entries(plugin)) {
             if (field === '$schema' && typeof data === 'string') {
@@ -140,15 +134,15 @@ function indexPlugins(names, plugins) {
             hasData = true;
             for (const [key, value] of entries(data)) {
                 if (field === 'annual') {
-                    put(annual, monthDay(key), id, value);
+                    put(annual, monthDay(key), ids, value);
                 } else if (field === 'years') {
-                    put(years, parseYear(key), id, value);
+                    put(years, parseYear(key), ids, value);
                 } else if (field === 'dates') {
                     if (key[4] !== '-') {
                         throw new TypeError('Expected YYYY-MM-DD.');
                     }
                     const year = parseYear(key.slice(0, 4));
-                    put(dates, year * 10000 + monthDay(key.slice(5), year), id, value);
+                    put(dates, year * 10000 + monthDay(key.slice(5), year), ids, value);
                 } else {
                     const year = parseYear(key);
                     for (const [md, change] of entries(value)) {
@@ -156,83 +150,71 @@ function indexPlugins(names, plugins) {
                         if (!since.has(day)) {
                             since.set(day, new Map());
                         }
-                        put(since.get(day), year, id, change);
+                        put(since.get(day), year, ids, change);
                     }
                 }
             }
         }
         if (!hasData) {
-            throw new TypeError('Missing data for plugin ' + id);
+            throw new TypeError('Missing data for plugin ' + ids);
         }
     }
 
-    // Merge once per affected date. Unchanged dates reuse the shared name index.
-    for (const [key, patch] of annual) {
-        annual.set(key, merge(names?.get(key), patch));
-    }
-    for (const [year, patch] of years) {
-        years.set(year, merge(empty, patch));
-    }
-    const base = (key) => annual.get(key) ?? names?.get(key) ?? empty;
-    for (const [key, changes] of since) {
-        let current = base(key);
-        const versions = [];
-        for (const [start, patch] of [...changes].sort(([a], [b]) => a - b)) {
-            current = merge(current, patch);
-            versions.push({ start, current });
+    function finish(names) {
+        // Merge once per affected date. Unchanged dates reuse the shared name index.
+        for (const [key, patch] of annual) {
+            annual.set(key, merge(names?.[key], patch));
         }
-        since.set(key, versions);
-    }
+        for (const [year, patch] of years) {
+            years.set(year, merge(empty, patch));
+        }
+        const base = (key) => annual.get(key) ?? names?.[key] ?? empty;
+        for (const [key, changes] of since) {
+            let current = base(key);
+            const versions = [];
+            for (const [start, patch] of [...changes].sort(([a], [b]) => a - b)) {
+                current = merge(current, patch);
+                versions.push({ start, current });
+            }
+            since.set(key, versions);
+        }
 
-    function recurring(year, key) {
-        const versions = since.get(key);
-        if (versions) {
-            // Find the latest effective change without walking the intervening years.
-            let lo = 0,
-                hi = versions.length;
-            while (lo < hi) {
-                const mid = (lo + hi) >>> 1;
-                if (versions[mid].start <= year) {
-                    lo = mid + 1;
-                } else {
-                    hi = mid;
+        function recurring(year, key) {
+            const versions = since.get(key);
+            if (versions) {
+                // Find the latest effective change without walking the intervening years.
+                let lo = 0,
+                    hi = versions.length;
+                while (lo < hi) {
+                    const mid = (lo + hi) >>> 1;
+                    if (versions[mid].start <= year) {
+                        lo = mid + 1;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                if (lo) {
+                    return versions[lo - 1].current;
                 }
             }
-            if (lo) {
-                return versions[lo - 1].current;
-            }
+            return base(key);
         }
-        return base(key);
-    }
-    for (const [date, patch] of dates) {
-        dates.set(date, merge(recurring(Math.floor(date / 10000), date % 10000), patch));
+        for (const [date, patch] of dates) {
+            dates.set(date, merge(recurring(Math.floor(date / 10000), date % 10000), patch));
+        }
+
+        return {
+            years,
+            lookup:
+                dates.size || since.size
+                    ? (year, key) => dates.get(year * 10000 + key) ?? recurring(year, key)
+                    : (_, key) => base(key)
+        };
     }
 
-    return {
-        years,
-        lookup:
-            dates.size || since.size
-                ? (year, key) => dates.get(year * 10000 + key) ?? recurring(year, key)
-                : (_, key) => base(key)
-    };
-}
-
-async function prepare(plugins) {
-    const custom = new Map();
-    let includeNames = false,
-        includeFlags = false;
-    for (const spec of Array.isArray(plugins) ? plugins : [plugins]) {
-        if (spec === 'namedays') {
-            includeNames = true;
-            continue;
-        }
-        if (spec === 'flagdays') {
-            includeFlags = true;
-            continue;
-        }
-        if (typeof spec === 'string') {
-            throw new TypeError('Unknown calendar plugin: ' + spec);
-        }
+    const ids = new Set();
+    const files = new Map();
+    function collect(spec) {
         const items = entries(spec);
         if (!items.length) {
             throw new TypeError('Expected a plugin name.');
@@ -244,44 +226,65 @@ async function prepare(plugins) {
                 id === 'prototype' ||
                 id === 'namedays' ||
                 id === 'flagdays' ||
-                custom.has(id)
+                ids.has(id)
             ) {
                 throw new TypeError('Invalid or duplicate plugin name: ' + id);
             }
-            custom.set(id, source);
+            ids.add(id);
+            if (typeof source === 'string' || source instanceof URL) {
+                const url = String(source);
+                if (!files.has(url)) {
+                    files.set(url, []);
+                }
+                files.get(url).push(id);
+            } else {
+                // Capture inline data before the caller can change it.
+                add([id], source);
+            }
         }
     }
-    const [names, flags, data] = await Promise.all([
-        includeNames ? loadNames() : null,
-        includeFlags ? import('./plugins/flagdays.mjs') : null,
-        Promise.all(
-            Array.from(custom, async ([id, source]) => [
-                id,
-                typeof source === 'string' || source instanceof URL
-                    ? await readJSON(source)
-                    : source
-            ])
-        )
-    ]);
-    const index = custom.size
-        ? indexPlugins(names, data)
-        : { lookup: (_, key) => names?.get(key) ?? empty };
-    return { ...index, flags: flags?.default };
+
+    async function readFiles() {
+        // Index each file once in configuration order, regardless of completion order.
+        const data = await Promise.all(Array.from(files.keys(), readJSON));
+        let i = 0;
+        for (const group of files.values()) {
+            add(group, data[i++]);
+        }
+    }
+
+    return { collect, readFiles, finish };
 }
 
-/** Load selected JSON data once, then use the normal synchronous calendar API. */
+async function prepare(plugins = []) {
+    let tables, includeNames, includeFlags;
+    for (const spec of Array.isArray(plugins) ? plugins : [plugins]) {
+        if (spec === 'namedays') {
+            includeNames = true;
+        } else if (spec === 'flagdays') {
+            includeFlags = true;
+        } else if (typeof spec === 'string') {
+            throw new TypeError('Unknown calendar plugin: ' + spec);
+        } else {
+            tables ??= createTables();
+            tables.collect(spec);
+        }
+    }
+    const [names, flags] = await Promise.all([
+        includeNames && loadNames(),
+        includeFlags && loadFlags(),
+        tables?.readFiles()
+    ]);
+    const index = tables ? tables.finish(names) : { lookup: (_, key) => names?.[key] ?? empty };
+    return { ...index, flags };
+}
+
+/** Load selected plugins once, then use the normal synchronous calendar API. */
 export async function loadSwedishCalendar(options = {}) {
-    if (!options || typeof options !== 'object' || Array.isArray(options)) {
-        throw new TypeError('Expected calendar options.');
-    }
-    const settings = { ...options };
-    const { plugins = [] } = settings;
-    delete settings.plugins;
-    if (!Object.hasOwn(settings, 'locale') && 'locale' in options) {
-        settings.locale = options.locale;
-    }
-    const calendar = createSwedishCalendar(settings);
-    const { lookup, years, flags } = await prepare(plugins);
+    const calendar = createSwedishCalendar(options, 'plugins');
+    const { lookup, years, flags } = await prepare(
+        Object.hasOwn(options, 'plugins') ? options.plugins : undefined
+    );
     const result = {
         ...calendar,
         getYearExtras(year) {

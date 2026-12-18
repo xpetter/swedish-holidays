@@ -2,3 +2,4 @@ node_modules/
 package-lock.json
 CHANGELOG.md
 dist/
+src/plugins/namedays.mjs

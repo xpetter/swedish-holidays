@@ -9,11 +9,11 @@ export async function standaloneExtras(root) {
     const source = read('extras.mjs')
         .replace('./swedish-calendar.mjs', './swedish-calendar.min.mjs')
         .replace('./plugins/flagdays.mjs', './flagdays.min.mjs')
-        .replace('./plugins/namedays.json', './namedays.json');
+        .replace('./plugins/namedays.mjs', './namedays.min.mjs');
     const options = { module: true, compress: { passes: 2 } };
     const { code } = await minify(source, options);
     const flags = (await minify(read('plugins/flagdays.mjs'), options)).code;
-    const data = JSON.stringify(JSON.parse(read('plugins/namedays.json')));
+    const data = (await minify(read('plugins/namedays.mjs'), options)).code;
     const script = '/*! swedish-calendar | MIT License */\n' + code + '\n';
     const jsBytes = gzipSync(script).length;
     const dataBytes = gzipSync(data).length;
@@ -24,7 +24,7 @@ export async function standaloneExtras(root) {
     }
     return {
         'swedish-calendar.extras.min.mjs': script,
-        'namedays.json': data,
+        'namedays.min.mjs': data,
         'flagdays.min.mjs': flags,
         'plugin.schema.json': read('plugins/plugin.schema.json')
     };

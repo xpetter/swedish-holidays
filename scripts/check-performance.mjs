@@ -85,8 +85,24 @@ console.log('Median milliseconds for', weeks.length, 'weekly holiday queries', w
 
 // Compare the same range after the selected plugins have loaded.
 const { loadSwedishCalendar } = await import('swedish-calendar/extras');
+const plugins = ['namedays', 'flagdays'];
+const startLoad = performance.now();
+const withBoth = await loadSwedishCalendar({ plugins });
+const firstLoad = performance.now() - startLoad;
+const repeated = [];
+for (let sample = 0; sample < 5; sample++) {
+    const start = performance.now();
+    for (let i = 0; i < 1000; i++) {
+        await loadSwedishCalendar({ plugins });
+    }
+    repeated.push(performance.now() - start);
+}
+console.log('Both plugins after importing extras', {
+    firstLoadMs: firstLoad,
+    medianMsPer1000Loads: repeated.sort((a, b) => a - b)[2]
+});
 const withNames = await loadSwedishCalendar({ plugins: 'namedays' });
-const withBoth = await loadSwedishCalendar({ plugins: ['namedays', 'flagdays'] });
+
 function annualQueries(instance) {
     let countDays = 0;
     for (let year = 2020; year < 2050; year++) {

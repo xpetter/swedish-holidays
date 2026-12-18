@@ -1,6 +1,6 @@
 {
   "name": "swedish-calendar",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Standalone JavaScript library for Swedish public holidays, red days, work-free days, eves, and ISO week utilities.",
   "main": "src/swedish-calendar.js",
   "exports": {
@@ -86,6 +86,7 @@
   },
   "files": [
     "src",
+    "!src/plugins/namedays.json",
     "README.sv.md",
     "dist/swedish-calendar.min.js",
     "dist/swedish-calendar.min.js.map",
@@ -99,7 +100,9 @@
     "format:check": "prettier --check .",
     "build:esm": "node scripts/build-esm.mjs",
     "check:esm": "node scripts/build-esm.mjs --check",
-    "pretest": "npm run check:esm",
+    "build:namedays": "node scripts/build-namedays.mjs",
+    "check:namedays": "node scripts/build-namedays.mjs --check",
+    "pretest": "npm run check:esm && npm run check:namedays",
     "prepack": "npm run build",
     "coverage": "node --experimental-test-coverage --test-coverage-lines=95 --test",
     "check:package": "node scripts/check-package.mjs",
@@ -109,8 +112,8 @@
     "build:docs": "node scripts/build-docs.mjs",
     "check:docs": "node scripts/build-docs.mjs --check",
     "check:memory": "node --expose-gc --max-old-space-size=96 scripts/check-memory.mjs",
-    "build": "npm run build:locales && npm run build:esm && node scripts/build-min.mjs && npm run build:docs",
-    "check:dist": "npm run check:locales && npm run check:esm && node scripts/build-min.mjs --check",
+    "build": "npm run build:locales && npm run build:namedays && npm run build:esm && node scripts/build-min.mjs && npm run build:docs",
+    "check:dist": "npm run check:locales && npm run check:namedays && npm run check:esm && node scripts/build-min.mjs --check",
     "build:locales": "node scripts/build-locales.mjs",
     "check:locales": "node scripts/build-locales.mjs --check"
   },
@@ -139,6 +142,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "esbuild": "0.28.2",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "playwright": "^1.66.0",

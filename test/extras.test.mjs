@@ -5,6 +5,7 @@ import { join, relative } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { loadSwedishCalendar } from 'swedish-calendar/extras';
+import { generateNames } from '../scripts/build-namedays.mjs';
 
 const load = (plugins) => loadSwedishCalendar({ plugins });
 
@@ -188,7 +189,7 @@ test('reject invalid identifiers, calendar keys and non-JSON values on load', as
     }
 });
 
-test('the core works without plugin files and a failed name load can be retried', async (t) => {
+test('the core works without plugins and missing built-ins can be retried', async (t) => {
     const dir = await mkdtemp(join(tmpdir(), 'swedish-calendar-retry-'));
     t.after(() => rm(dir, { recursive: true, force: true }));
     for (const file of ['swedish-calendar.mjs', 'extras.mjs']) {
@@ -198,13 +199,32 @@ test('the core works without plugin files and a failed name load can be retried'
     assert.equal(base.getSwedishDayInfo('2026-01-09').extra, undefined);
     const { loadSwedishCalendar: start } = await import(pathToFileURL(join(dir, 'extras.mjs')));
     assert.deepEqual((await start()).getSwedishDayInfo('2026-01-09').extra, {});
-    const options = { plugins: 'namedays' };
-    await assert.rejects(start(options), { code: 'ENOENT' });
+    const plugins = ['namedays', 'flagdays'];
+    for (const id of plugins) {
+        await assert.rejects(start({ plugins: id }), { code: 'ERR_MODULE_NOT_FOUND' });
+    }
     await mkdir(join(dir, 'plugins'));
-    const file = join(dir, 'plugins', 'namedays.json');
-    await writeFile(file, JSON.stringify({ annual: { '01-09': [''] } }));
-    await assert.rejects(start(options), /Invalid names/);
-    await writeFile(file, JSON.stringify({ annual: { '01-09': ['Test'] } }));
-    const a = await start(options);
-    assert.deepEqual(a.getSwedishDayInfo('2026-01-09').extra.namedays, ['Test']);
+    for (const id of plugins) {
+        const path = 'plugins/' + id + '.mjs';
+        await copyFile(new URL('../src/' + path, import.meta.url), join(dir, path));
+    }
+    const a = await start({ plugins });
+    assert.deepEqual(a.getSwedishDayInfo('2026-01-09').extra.namedays, ['Gunnar', 'Gunder']);
+    assert.deepEqual(a.getSwedishDayInfo('2026-04-05').extra.flagdays, ['Påskdagen']);
+});
+
+test('reject invalid name lists and dates at build time', () => {
+    for (const annual of [
+        { '01-09': [''] },
+        { '01-09': ['Knut', ' '] },
+        { '01-09': [] },
+        { '01-09': [1] },
+        { '01-09': 'Gunnar' },
+        { '02-30': ['Test'] },
+        { '4-01': ['Test'] },
+        { invalid: ['Test'] }
+    ]) {
+        assert.throws(() => generateNames({ annual }), /Invalid names or date/);
+    }
+    assert.match(generateNames({ annual: { '02-29': ['Test'] } }), /229/);
 });

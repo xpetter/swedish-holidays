@@ -61,7 +61,7 @@ test('both release paths stage the same verified tarball and browser builds', ()
     );
     for (const file of [
         'swedish-calendar.extras.min.mjs',
-        'namedays.json',
+        'namedays.min.mjs',
         'flagdays.min.mjs',
         'plugin.schema.json'
     ]) {

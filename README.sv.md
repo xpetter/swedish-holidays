@@ -1,6 +1,6 @@
 # swedish-calendar
 
-[English documentation](README.md) · [API-referens](https://github.com/xpetter/swedish-calendar/blob/v1.4.0/API.md)
+[English documentation](README.md) · [API-referens](https://github.com/xpetter/swedish-calendar/blob/v1.4.1/API.md)
 
 Beräkna svenska helgdagar, arbetsdagar och ISO-veckor i JavaScript. Biblioteket har inga körningsberoenden. TypeScript-deklarationer ingår.
 
@@ -8,10 +8,10 @@ Beräkna svenska helgdagar, arbetsdagar och ISO-veckor i JavaScript. Biblioteket
 
 Från version 1.3.2 heter paketet `swedish-calendar`. Byt namn i importer och sökvägar till språkpaket om du uppgraderar. Det tidigare namnet på npm tillhör ett annat projekt.
 
-Hämta `swedish-calendar-1.4.0.tgz` från [GitHub-releasen](https://github.com/xpetter/swedish-calendar/releases/tag/v1.4.0) när den har publicerats. Du kan också bygga filen i en lokal kopia av projektet med `npm ci` följt av `npm pack`. Installera sedan filen i din applikation.
+Hämta `swedish-calendar-1.4.1.tgz` från [GitHub-releasen](https://github.com/xpetter/swedish-calendar/releases/tag/v1.4.1) när den har publicerats. Du kan också bygga filen i en lokal kopia av projektet med `npm ci` följt av `npm pack`. Installera sedan filen i din applikation.
 
 ```sh
-npm install ./swedish-calendar-1.4.0.tgz
+npm install ./swedish-calendar-1.4.1.tgz
 ```
 
 ```js
@@ -48,7 +48,7 @@ import { getEasterSunday } from './dist/swedish-calendar.min.mjs';
 console.log(getEasterSunday(2026)); // 2026-04-05
 ```
 
-När taggen finns på GitHub kan du hämta skriptet via `https://cdn.jsdelivr.net/gh/xpetter/swedish-calendar@v1.4.0/dist/swedish-calendar.min.js`. Byt till `.mjs` för ES-modulen. Filerna ingår även i npm-paketet. Kör `npm run build` för att generera dem lokalt och `npm run check:dist` för att kontrollera resultatet.
+När taggen finns på GitHub kan du hämta skriptet via `https://cdn.jsdelivr.net/gh/xpetter/swedish-calendar@v1.4.1/dist/swedish-calendar.min.js`. Byt till `.mjs` för ES-modulen. Filerna ingår även i npm-paketet. Kör `npm run build` för att generera dem lokalt och `npm run check:dist` för att kontrollera resultatet.
 
 ## Namnsdagar, flaggdagar och egna plugin
 
@@ -75,7 +75,7 @@ console.log(info.extra.flagdays); // ['Kung Carl XVI Gustafs namnsdag']
 
 `extra.flagdays` innehåller alla anledningar på svenska och saknas övriga dagar. Pluginet utgår från kalenderåret 1982 och beräknar ordinarie riksdagsval. För EU-val används beslutade datum. Den 9 juni 2024 finns med. Datumet för [EU-valet 2029](https://val.se/kommande-val/eu-val-2029) är ännu inte fastställt.
 
-Kombinera flera plugin med `plugins: ['namedays', { klubb: './klubb.json' }]`. Sökvägen utgår från arbetsmappen i Node.js eller sidans basadress i webbläsaren. Du kan även skriva objektet direkt i koden.
+Kombinera flera plugin med `plugins: ['namedays', { klubb: './klubb.json' }]`. Sökvägen utgår från arbetsmappen i Node.js eller sidans basadress i webbläsaren. Du kan även skriva objektet direkt i koden. Laddaren kopierar det direkt vid anropet. Flera plugin med samma filadress delar en läsning per kalender.
 
 ```json
 {
@@ -88,7 +88,7 @@ Kombinera flera plugin med `plugins: ['namedays', { klubb: './klubb.json' }]`. S
 
 Använd bara de tabeller du behöver. Exakt datum har företräde framför senaste ändringen för dagen och därefter det årliga värdet. `null` tar bort uppgiften. Här ger `dag.extra.klubb` ”Jubileum” den 9 januari 2026 och ”Öppet hus” igen 2028. Hämta årsuppgifter med `kalender.getYearExtras(2026).klubb`.
 
-För webbläsare placerar du `swedish-calendar.extras.min.mjs` och `swedish-calendar.min.mjs` i samma mapp som dina valda tillägg (`namedays.json` och/eller `flagdays.min.mjs`) på webbservern. Importera från `./swedish-calendar.extras.min.mjs`. Se även [JSON-schemat](src/plugins/plugin.schema.json) och [guiden](https://github.com/xpetter/swedish-calendar/blob/v1.4.0/GUIDE.md#plugins).
+För webbläsare placerar du `swedish-calendar.extras.min.mjs` och `swedish-calendar.min.mjs` i samma mapp som dina valda tillägg (`namedays.min.mjs` och/eller `flagdays.min.mjs`) på webbservern. Importera från `./swedish-calendar.extras.min.mjs`. Se även [JSON-schemat](src/plugins/plugin.schema.json) och [guiden](https://github.com/xpetter/swedish-calendar/blob/v1.4.1/GUIDE.md#plugins).
 
 ## Språk
 
@@ -148,7 +148,7 @@ Kalenderdatum måste ligga mellan 1583-01-01 och 9999-12-31. Ogiltiga datum och 
 
 ## Kalender och veckor
 
-- `getSwedishDayInfo(datum)` ger bland annat veckodag, ISO-vecka, helgdagsnamn och om nästa dag är arbetsfri. [Alla fält](https://github.com/xpetter/swedish-calendar/blob/v1.4.0/GUIDE.md#api).
+- `getSwedishDayInfo(datum)` ger bland annat veckodag, ISO-vecka, helgdagsnamn och om nästa dag är arbetsfri. [Alla fält](https://github.com/xpetter/swedish-calendar/blob/v1.4.1/GUIDE.md#api).
 - `isSwedishPublicHoliday` avser namngivna helgdagar. `isSwedishRedDay` inkluderar också alla söndagar. `isSwedishHolidayEve` identifierar aftnar.
 - `isSwedishWorkFreeDay` inkluderar röda dagar, lördagar, påskafton, midsommarafton, julafton och nyårsafton. Kontrollera alltid vilka regler som gäller på din arbetsplats.
 - `getSwedishCalendar(år)` ger fullständig information för varje dag. `getSwedishRedDays` och `getSwedishWorkFreeDays` ger datumsträngar för ett år.

@@ -25,8 +25,14 @@
       "description": "Undantag för en dag (ÅÅÅÅ-MM-DD). Null döljer värdet bara den dagen.",
       "type": "object",
       "propertyNames": {
-        "pattern": "^(158[3-9]|159[0-9]|1[6-9][0-9]{2}|[2-9][0-9]{3})-[0-9]{2}-[0-9]{2}$",
-        "format": "date"
+        "format": "date",
+        "maxLength": 10,
+        "pattern": "^(158[3-9]|159[0-9]|1[6-9][0-9]{2}|[2-9][0-9]{3})-((0[1-9]|1[0-2])-(0[1-9]|[12][0-9])|(0[13-9]|1[0-2])-30|(0[13578]|1[02])-31)$",
+        "if": { "pattern": "-02-29$" },
+        "then": {
+          "$comment": "Årtalet ska vara delbart med 4. Hela århundraden ska vara delbara med 400.",
+          "pattern": "^([0-9]{2}(0[48]|[2468][048]|[13579][26])|([02468][048]|[13579][26])00)-"
+        }
       },
       "additionalProperties": true
     },
@@ -39,11 +45,13 @@
   },
   "$defs": {
     "year": {
+      "maxLength": 4,
       "pattern": "^(158[3-9]|159[0-9]|1[6-9][0-9]{2}|[2-9][0-9]{3})$"
     },
     "monthDays": {
       "type": "object",
       "propertyNames": {
+        "maxLength": 5,
         "pattern": "^((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))$"
       },
       "additionalProperties": true

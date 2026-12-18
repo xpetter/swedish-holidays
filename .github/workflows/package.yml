@@ -28,7 +28,7 @@ jobs:
           npm test
           npm run check:package
           test -s "$PACK_DESTINATION/swedish-calendar-${GITHUB_REF_NAME#v}.tgz"
-          for asset in "$PACK_DESTINATION"/swedish-calendar.min.{js,mjs}{,.map} "$PACK_DESTINATION"/{swedish-calendar.extras.min.mjs,namedays.json,flagdays.min.mjs,plugin.schema.json}; do
+          for asset in "$PACK_DESTINATION"/swedish-calendar.min.{js,mjs}{,.map} "$PACK_DESTINATION"/{swedish-calendar.extras.min.mjs,namedays.min.mjs,flagdays.min.mjs,plugin.schema.json}; do
             test -s "$asset"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

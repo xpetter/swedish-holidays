@@ -1,3 +1,5 @@
+import { build } from 'esbuild';
+import { basename } from 'node:path';
 import { chromium, firefox, webkit } from 'playwright';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -6,7 +8,27 @@ import { standaloneExtras } from './standalone-extras.mjs';
 
 const assets = await standaloneExtras(process.cwd());
 
-async function checkExtras(page, requests, script, extras, json, flagdays) {
+// Build a browser application against the package exports without Node polyfills.
+const { outputFiles } = await build({
+    stdin: {
+        contents: `
+            export { getSwedishDayInfo } from 'swedish-calendar';
+            export { loadSwedishCalendar } from 'swedish-calendar/extras';
+        `,
+        resolveDir: process.cwd()
+    },
+    platform: 'browser',
+    bundle: true,
+    format: 'esm',
+    splitting: true,
+    entryNames: 'app',
+    chunkNames: '[name]',
+    outdir: 'bundle',
+    write: false
+});
+const bundle = new Map(outputFiles.map((file) => ['/bundle/' + basename(file.path), file.text]));
+
+async function checkExtras(page, requests, extras, namedays, flagdays, mainEntry = extras) {
     await page.evaluate(async (entry) => {
         await import(entry);
     }, extras);
@@ -25,28 +47,36 @@ async function checkExtras(page, requests, script, extras, json, flagdays) {
         const calendar = await loadSwedishCalendar({ plugins: 'namedays' });
         return calendar.getSwedishDayInfo('2026-01-09').extra.namedays;
     }, extras);
-    assert.deepEqual(requests.splice(0), [json]);
+    assert.deepEqual(requests.splice(0), [namedays]);
     assert.deepEqual([...names].sort(), ['Gunder', 'Gunnar']);
 
     const combined = await page.evaluate(
         async ([entry, main]) => {
             const { loadSwedishCalendar } = await import(entry);
+            const fromFrame = window.frames[0].JSON.parse('{"years":{"2026":["A"]}}');
             const calendar = await loadSwedishCalendar({
-                plugins: ['flagdays', 'namedays', { club: './club.json' }]
+                plugins: [
+                    'flagdays',
+                    'namedays',
+                    { club: './club.json', team: './club.json', fromFrame }
+                ]
             });
             const core = await import(main);
             const date = '2026-01-28';
             return {
+                year: calendar.getYearExtras(2026),
                 january9: calendar.getSwedishDayInfo('2026-01-09').extra,
                 extra: calendar.getSwedishDayInfo(date).extra,
                 coreHasExtra: 'extra' in core.getSwedishDayInfo(date)
             };
         },
-        [extras, script + '.mjs']
+        [extras, mainEntry]
     );
-    assert.deepEqual(requests, ['/demo/club.json']);
+    assert.deepEqual(requests.splice(0), ['/demo/club.json']);
     assert.deepEqual(combined.january9.namedays, names);
     assert.equal(combined.january9.club, 'Test');
+    assert.equal(combined.january9.team, 'Test');
+    assert.deepEqual(combined.year.fromFrame, ['A']);
     assert.deepEqual([...combined.extra.namedays].sort(), ['Karl', 'Karla']);
     assert.deepEqual(combined.extra.flagdays, ['Kung Carl XVI Gustafs namnsdag']);
     assert.equal(combined.extra.club, 'Test');
@@ -71,10 +101,11 @@ for (const name of process.argv.slice(2).length ? process.argv.slice(2) : Object
             const requests = [];
             const extras =
                 directory === 'src' ? '/src/extras.mjs' : '/dist/swedish-calendar.extras.min.mjs';
-            const json = directory === 'src' ? '/src/plugins/namedays.json' : '/dist/namedays.json';
+            const namedays =
+                directory === 'src' ? '/src/plugins/namedays.mjs' : '/dist/namedays.min.mjs';
             const flagdays =
                 directory === 'src' ? '/src/plugins/flagdays.mjs' : '/dist/flagdays.min.mjs';
-            const pluginFiles = [extras, json, flagdays];
+            const pluginFiles = [extras, namedays, flagdays];
             const files = [script + '.js', script + '.mjs', ...pluginFiles];
             await page.route('**/*', (route) => {
                 const url = new URL(route.request().url());
@@ -98,11 +129,17 @@ for (const name of process.argv.slice(2).length ? process.argv.slice(2) : Object
                         json: { annual: { '01-09': 'Test', '01-28': 'Test' } }
                     });
                 }
+                if (bundle.has(path)) {
+                    return route.fulfill({
+                        contentType: 'text/javascript',
+                        body: bundle.get(path)
+                    });
+                }
                 if (!files.includes(path)) {
                     return route.abort();
                 }
                 return route.fulfill({
-                    contentType: path.endsWith('.json') ? 'application/json' : 'text/javascript',
+                    contentType: 'text/javascript',
                     ...(pluginFiles.includes(path) && directory === 'dist'
                         ? { body: assets[path.slice('/dist/'.length)] }
                         : { path: fileURLToPath(new URL('..' + path, import.meta.url)) })
@@ -171,7 +208,17 @@ for (const name of process.argv.slice(2).length ? process.argv.slice(2) : Object
                     false
                 ]);
             }
-            await checkExtras(page, requests, script, extras, json, flagdays);
+            await checkExtras(page, requests, extras, namedays, flagdays, script + '.mjs');
+            if (directory === 'src') {
+                await checkExtras(
+                    page,
+                    requests,
+                    '/bundle/app.js',
+                    '/bundle/namedays.js',
+                    '/bundle/flagdays.js'
+                );
+                console.log(name, browser.version(), 'esbuild passed');
+            }
             await page.close();
             console.log(name, browser.version(), base, 'passed');
         }

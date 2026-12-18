@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 1.4.1 - 2026-12-18
+
+### Fixed
+
+- Browser bundlers can build the optional loader without a Node.js file system shim.
+- The loader now applies the core calendar's option rules, including non-enumerable settings and inherited locale getters. It ignores unrelated metadata getters.
+- Inline data is copied before asynchronous loading starts, so concurrent calendars keep their own values.
+- Local JSON files can start with a UTF-8 BOM. File URL strings and ordinary data objects from other JavaScript realms also work.
+- TypeScript catches missing tables, reserved plugin IDs, malformed keys and unknown fields. The JSON schema checks month lengths, year limits and leap days even without format validation.
+
+### Performance
+
+- Generate the optional name-day index at build time. For standalone browser downloads, use `namedays.min.mjs` with the new loader in place of `namedays.json`. Package imports stay the same.
+- Reuse built-in loading promises across calendars and read each custom source once per load.
+- Reuse validated dates in daily, weekly, monthly, annual and interval queries.
+
 ## 1.4.0 - 2026-12-18
 
 ### Added
