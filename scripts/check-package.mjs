@@ -13,6 +13,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import { standaloneExtras } from './standalone-extras.mjs';
 import sv from '../src/locales/sv.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'swedish-calendar-'));
@@ -189,6 +190,52 @@ try {
  calendar.createSwedishCalendar({weekends:[6,7]});
  // @ts-expect-error a numeric timestamp is not a date input
  calendar.getSwedishDayInfo(42);
+ import {loadSwedishCalendar, type CalendarPlugin, type JSONValue} from 'swedish-calendar/extras';
+ const plugin = {
+     $schema:'https://example.org/plugin.json',
+     annual:{'12-24':['Eve']},
+     dates:{'2026-12-24':{open:false}},
+     since:{2027:{'01-01':null}},
+     years:{'2026':42}
+ } as const satisfies CalendarPlugin;
+ const extras = await loadSwedishCalendar({
+     locale:'de', timeZone:'Europe/Stockholm', daysOff:[date],
+     plugins:['namedays','flagdays',{office:plugin, events:'./events.json', updates:new URL('https://example.org/dates.json')}] as const
+ });
+ const flags:readonly string[]|undefined=extras.getSwedishDayInfo(date).extra.flagdays;
+ const flagsOnly=await loadSwedishCalendar({plugins:'flagdays'});
+ // @ts-expect-error flags are read-only
+ flags?.push('Test');
+ const names:readonly string[]|undefined=extras.getSwedishDayInfo(date).extra.namedays;
+ const translatedLabel:string=extras.getSwedishMonth(2026,1)[0]!.dayName;
+ const office:JSONValue|undefined=extras.getSwedishDayInfoByIsoWeek(1,1,2026).extra.office;
+ const events:JSONValue|undefined=extras.getSwedishWeek(1,2026)[0]!.extra.events;
+ const yearly:JSONValue|undefined=extras.getYearExtras(2026).office;
+ const fromYear=extras.getSwedishCalendar(2026,{locale:'fr'})[0]!;
+ const originalDay:string=fromYear.dayNameSv;
+ const scheduled:string=extras.getNextBusinessDay(date);
+ const base:import('swedish-calendar').BusinessCalendar=extras;
+ const plain=await loadSwedishCalendar();
+ const byCall:string=plain.getSwedishDayInfo(date,{locale:'fr'}).dayName;
+ const mappedExtras=dates.map(plain.getSwedishDayInfo).map(info=>info.extra);
+ const namedaysOnly=await loadSwedishCalendar({plugins:'namedays'});
+ const customOnly=await loadSwedishCalendar({plugins:{office:plugin}});
+ // @ts-expect-error a day with no locale has no localized weekday
+ plain.getSwedishDayInfo(date).dayName;
+ // @ts-expect-error extras are read-only
+ fromYear.extra.office=42;
+ // @ts-expect-error name days are read-only
+ names?.push('Test');
+ // @ts-expect-error the normal calendar has no plugin data
+ calendar.getSwedishDayInfo(date).extra;
+ // @ts-expect-error custom plugins must be keyed by an id
+ loadSwedishCalendar({plugins:'office'});
+ // @ts-expect-error plugin values must be JSON
+ loadSwedishCalendar({plugins:{office:{annual:{'12-24':()=>false}}}});
+ // @ts-expect-error since groups annual data by year
+ const invalidPlugin:CalendarPlugin={since:{2026:'invalid'}};
+ // @ts-expect-error year extras require a numeric year
+ extras.getYearExtras('2026');
  `
     );
     writeFileSync(
@@ -254,6 +301,32 @@ try {
             execFileSync(process.execPath, [script], { cwd: dir, stdio: 'inherit' });
         }
     }
+    const standalone = await standaloneExtras(join(dir, 'node_modules', 'swedish-calendar'));
+    for (const [file, content] of Object.entries(standalone)) {
+        writeFileSync(join(dir, file), content);
+    }
+    copyFileSync(join(dir, 'node_modules', minESM), join(dir, basename(minESM)));
+    execFileSync(
+        process.execPath,
+        [
+            '--input-type=module',
+            '-e',
+            `
+        import assert from 'node:assert/strict';
+        import { loadSwedishCalendar } from 'swedish-calendar/extras';
+        import { loadSwedishCalendar as compact } from './swedish-calendar.extras.min.mjs';
+        import { createRequire } from 'node:module';
+        const schema = createRequire(import.meta.url)('swedish-calendar/plugin.schema.json');
+        assert.ok(schema.properties.annual);
+        const original = await loadSwedishCalendar({ plugins: ['namedays', 'flagdays'] });
+        const minified = await compact({ plugins: ['namedays', 'flagdays'] });
+        assert.deepEqual(minified.getSwedishDayInfo('2026-04-05').extra.flagdays, ['Påskdagen']);
+        assert.deepEqual(original.getSwedishCalendar(2028), minified.getSwedishCalendar(2028));
+        assert.deepEqual(original.getSwedishDayInfo('2028-01-09').extra.namedays, ['Gunnar','Gunder']);
+    `
+        ],
+        { cwd: dir, stdio: 'inherit' }
+    );
     const destination = process.env.PACK_DESTINATION;
     if (destination) {
         mkdirSync(destination, { recursive: true });
@@ -278,6 +351,9 @@ try {
     }
     if (destination) {
         copyFileSync(join(dir, filename), join(destination, filename));
+        for (const file of Object.keys(standalone)) {
+            copyFileSync(join(dir, file), join(destination, file));
+        }
     }
     console.log('Verified ' + filename + ' (ESM, CommonJS, TypeScript)');
 } finally {

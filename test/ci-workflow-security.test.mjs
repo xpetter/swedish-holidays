@@ -59,6 +59,15 @@ test('both release paths stage the same verified tarball and browser builds', ()
         pack,
         /for asset in "\$PACK_DESTINATION"\/swedish-calendar\.min\.\{js,mjs\}\{,\.map\}/
     );
+    for (const file of [
+        'swedish-calendar.extras.min.mjs',
+        'namedays.json',
+        'flagdays.min.mjs',
+        'plugin.schema.json'
+    ]) {
+        assert.ok(pack.includes(file));
+        assert.ok(workflow('release-assets').includes(file));
+    }
     assert.match(pack, /test -s "\$asset"/);
     assert.doesNotMatch(pack, /npm (pack|publish)\b/);
 });

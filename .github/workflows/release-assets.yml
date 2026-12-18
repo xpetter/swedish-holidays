@@ -28,4 +28,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          gh release upload "$TAG" "assets/swedish-calendar-${TAG#v}.tgz" assets/swedish-calendar.min.{js,mjs}{,.map}
+          gh release upload "$TAG" "assets/swedish-calendar-${TAG#v}.tgz" assets/swedish-calendar.min.{js,mjs}{,.map} assets/{swedish-calendar.extras.min.mjs,namedays.json,flagdays.min.mjs,plugin.schema.json}

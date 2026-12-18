@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 1.4.0 - 2026-12-18
+
+### Added
+
+- Load optional JSON plugins through `loadSwedishCalendar` from `swedish-calendar/extras`. The default import and standalone core scripts remain independent of plugins.
+- Select `plugins: 'namedays'` for 620 Swedish personal names on 359 dates from the Swedish Academy calendar.
+- Select `plugins: 'flagdays'` for Swedish general flag days, including elections and overlapping occasions under SFS 1982:270. Each built-in plugin loads independently.
+- Combine recurring dates, changes by start year, exact date overrides and year metadata in custom plugins. Includes TypeScript declarations, a JSON schema and a separate minified browser module.
+
+### Packaging
+
+- Keep both quick-start guides in the package. The detailed English guide, generated API reference and change history are linked on GitHub to stay within the existing download budget.
+
 ## 1.3.3 - 2026-12-18
 
 ### Fixed

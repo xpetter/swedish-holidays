@@ -82,3 +82,24 @@ const weekly = measure(
     weeks.map(({ entries }) => entries)
 );
 console.log('Median milliseconds for', weeks.length, 'weekly holiday queries', weekly);
+
+// Compare the same range after the selected plugins have loaded.
+const { loadSwedishCalendar } = await import('swedish-calendar/extras');
+const withNames = await loadSwedishCalendar({ plugins: 'namedays' });
+const withBoth = await loadSwedishCalendar({ plugins: ['namedays', 'flagdays'] });
+function annualQueries(instance) {
+    let countDays = 0;
+    for (let year = 2020; year < 2050; year++) {
+        countDays += instance.getSwedishCalendar(year).length;
+    }
+    return countDays;
+}
+const expectedDays = annualQueries(calendar);
+assert.equal(annualQueries(withNames), expectedDays);
+assert.equal(annualQueries(withBoth), expectedDays);
+const plain = measure(() => annualQueries(calendar), expectedDays);
+const namedays = measure(() => annualQueries(withNames), expectedDays);
+const both = measure(() => annualQueries(withBoth), expectedDays);
+console.log('Median milliseconds for 30 annual calendars', { plain, namedays, both });
+assert.ok(namedays < plain * 2, 'Name days should not double calendar generation time');
+assert.ok(both < plain * 2, 'Built-in plugins should not double calendar generation time');

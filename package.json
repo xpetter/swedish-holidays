@@ -1,6 +1,6 @@
 {
   "name": "swedish-calendar",
-  "version": "1.3.3",
+  "version": "1.4.0",
   "description": "Standalone JavaScript library for Swedish public holidays, red days, work-free days, eves, and ISO week utilities.",
   "main": "src/swedish-calendar.js",
   "exports": {
@@ -75,13 +75,18 @@
         "types": "./src/locales/de.d.mts",
         "default": "./src/locales/de.mjs"
       }
-    }
+    },
+    "./extras": {
+      "import": {
+        "types": "./src/extras.d.mts",
+        "default": "./src/extras.mjs"
+      }
+    },
+    "./plugin.schema.json": "./src/plugins/plugin.schema.json"
   },
   "files": [
     "src",
-    "CHANGELOG.md",
     "README.sv.md",
-    "API.md",
     "dist/swedish-calendar.min.js",
     "dist/swedish-calendar.min.js.map",
     "dist/swedish-calendar.min.mjs",
